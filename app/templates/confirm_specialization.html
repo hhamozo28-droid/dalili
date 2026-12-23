@@ -4,11 +4,11 @@
 <div class="breadcrumb">
     <a href="/dashboard">اللوحة</a>
     <span class="sep">/</span>
-    <span>توليد دليل — تأكيد التخصص</span>
+    <span>{% if kind == "lesson" %}توليد درس{% else %}توليد دليل{% endif %} — تأكيد التخصص</span>
 </div>
 
 <div class="dashboard-head">
-    <h1 class="page-title">📌 المرحلة 1: تأكيد التخصص</h1>
+    <h1 class="page-title">📌 المرحلة 1: تأكيد التخصص {% if kind == "lesson" %}<span class="badge badge-builtin">🎥 درس</span>{% else %}<span class="badge badge-ai">📘 دليل المتربص</span>{% endif %}</h1>
     <p class="page-desc">تم استخراج التخصص من البرنامج المرفوع «{{ ep.source_filename }}»</p>
 </div>
 

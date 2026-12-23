@@ -75,6 +75,16 @@ def run_migrations():
     except Exception:
         pass
 
+    # إضافة kind لجدول extracted_programs (دليل / درس)
+    try:
+        cols = [c["name"] for c in inspector.get_columns("extracted_programs")]
+        if "kind" not in cols:
+            with engine.connect() as conn:
+                conn.execute(text("ALTER TABLE extracted_programs ADD COLUMN kind VARCHAR(20) DEFAULT 'guide'"))
+                conn.commit()
+    except Exception:
+        pass
+
     # إضافة generator لجدولي guides و lessons (مصدر التوليد: gemini / builtin)
     for table in ("guides", "lessons"):
         try:

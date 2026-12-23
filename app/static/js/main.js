@@ -46,21 +46,26 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    // عرض اسم الملف عند الرفع
-    var fileInput = document.getElementById("file-input");
-    var fileName = document.getElementById("file-name");
-    var submitBtn = document.getElementById("submit-btn");
-    if (fileInput) {
-        fileInput.addEventListener("change", function () {
-            if (fileInput.files.length > 0) {
-                var f = fileInput.files[0];
+    // عرض اسم الملف عند الرفع (يدعم عدة نماذج: دليل + درس)
+    document.querySelectorAll(".upload-form").forEach(function (form) {
+        var input = form.querySelector(".file-input");
+        var nameEl = form.querySelector(".file-name");
+        var submit = form.querySelector(".submit-btn");
+        var choose = form.querySelector(".choose-btn");
+        if (!input) return;
+        if (choose) {
+            choose.addEventListener("click", function () { input.click(); });
+        }
+        input.addEventListener("change", function () {
+            if (input.files.length > 0) {
+                var f = input.files[0];
                 var sizeKB = Math.round(f.size / 1024);
-                fileName.textContent = "✅ " + f.name + " (" + sizeKB + " KB)";
-                submitBtn.style.display = "block";
+                if (nameEl) nameEl.textContent = "✅ " + f.name + " (" + sizeKB + " KB)";
+                if (submit) submit.style.display = "block";
             } else {
-                fileName.textContent = "";
-                submitBtn.style.display = "none";
+                if (nameEl) nameEl.textContent = "";
+                if (submit) submit.style.display = "none";
             }
         });
-    }
+    });
 });

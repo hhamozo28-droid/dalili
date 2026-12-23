@@ -10,7 +10,7 @@
 </div>
 
 <div class="dashboard-head">
-    <h1 class="page-title">📌 المرحلة 2: اختيار المادة</h1>
+    <h1 class="page-title">📌 المرحلة 2: اختيار المادة {% if kind == "lesson" %}<span class="badge badge-builtin">🎥 درس</span>{% else %}<span class="badge badge-ai">📘 دليل المتربص</span>{% endif %}</h1>
     <p class="page-desc">{{ ep.specialization }}</p>
 </div>
 
@@ -19,7 +19,7 @@
 {% endif %}
 
 <div class="section">
-    <form method="POST" action="/generate/subject/{{ ep.id }}" class="gen-form">
+    <form method="POST" action="/generate/subject/{{ ep.id }}" class="gen-form" id="gen-form">
         <div class="field">
             <label>اختر المادة (MQ أو MC)</label>
             <select name="subject_code" required>
@@ -34,7 +34,7 @@
                 {% endfor %}
             </select>
         </div>
-        <button type="submit" class="btn btn-accent btn-block">✨ توليد الدليل</button>
+        <button type="submit" class="btn btn-accent btn-block" id="gen-btn">{% if kind == "lesson" %}✨ توليد الدرس{% else %}✨ توليد الدليل{% endif %}</button>
     </form>
 </div>
 

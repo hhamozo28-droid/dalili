@@ -90,6 +90,7 @@ class ExtractedProgram(Base):
     specialization = Column(Text, nullable=False)       # اسم التخصص الكامل
     subjects_json = Column(Text, nullable=False)         # قائمة المواد (JSON)
     source_filename = Column(String(200), default="")   # اسم الملف المرفوع
+    kind = Column(String(20), default="guide")          # guide = دليل المتربص | lesson = درس
     used = Column(Boolean, default=False)               # هل تم استخدامه للتوليد
     created_at = Column(DateTime, default=datetime.utcnow)
 

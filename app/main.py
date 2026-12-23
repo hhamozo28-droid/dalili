@@ -13,11 +13,11 @@ from fastapi import FastAPI, Request, Depends, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from starlette.middleware.sessions import SessionMiddleware
 from sqlalchemy.orm import Session
 import os
 
 from .database import SessionLocal, run_migrations
+from .session_mw import AdaptiveSessionMiddleware
 from .models import Specialization, Subject, Guide, Lesson, Passcode, ExtractedProgram, init_db, get_db
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -25,6 +25,8 @@ templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
 
 # الرمز الرئيسي الدائم — يعمل دائماً ولا يُستهلك
 DEFAULT_MASTER_PASSCODE = "hamozo28"
+# صاحب هذا الرمز وحده يمكنه توليد رموز دخول إضافية للأساتذة
+OWNER_CODE = "hamozo28"
 
 
 def master_codes() -> set:
@@ -42,7 +44,8 @@ def master_codes() -> set:
 
 
 app = FastAPI(title="dalili — التكوين المهني")
-app.add_middleware(SessionMiddleware, secret_key=os.environ.get("SECRET_KEY", "dalili-default-secret"))
+# كوكي الجلسة يتكيّف تلقائياً: SameSite=None+Secure على HTTPS (Vercel / معاينة e2b داخل iframe)
+app.add_middleware(AdaptiveSessionMiddleware, secret_key=os.environ.get("SECRET_KEY", "dalili-default-secret"))
 app.mount("/static", StaticFiles(directory=os.path.join(BASE_DIR, "static")), name="static")
 
 
@@ -160,6 +163,7 @@ def login(request: Request, code: str = Form(...), db: Session = Depends(get_db)
     if code and code in master_codes():
         request.session["logged_in"] = True
         request.session["is_master"] = True
+        request.session["is_owner"] = (code == OWNER_CODE)
         return RedirectResponse("/dashboard", status_code=302)
 
     # الرمز العادي (مرة واحدة)
@@ -170,6 +174,7 @@ def login(request: Request, code: str = Form(...), db: Session = Depends(get_db)
         db.commit()
         request.session["logged_in"] = True
         request.session["is_master"] = False
+        request.session["is_owner"] = False
         return RedirectResponse("/dashboard", status_code=302)
 
     return templates.TemplateResponse(request, "login.html", {
@@ -259,10 +264,10 @@ def generate(request: Request,
 
 @app.post("/passcode/new")
 def new_passcode(request: Request, db: Session = Depends(get_db)):
-    """إنشاء رمز دخول جديد — فقط للرمز الرئيسي"""
+    """إنشاء رمز دخول جديد — فقط لصاحب الرمز hamozo28"""
     if not is_logged_in(request):
         return RedirectResponse("/login", status_code=302)
-    if not request.session.get("is_master"):
+    if not request.session.get("is_owner"):
         return RedirectResponse("/dashboard?err=notmaster", status_code=302)
     code = secrets.token_urlsafe(6)
     db.add(Passcode(code=code, is_master=False))
@@ -272,10 +277,10 @@ def new_passcode(request: Request, db: Session = Depends(get_db)):
 
 @app.get("/passcodes", response_class="HTML")
 def list_passcodes(request: Request, db: Session = Depends(get_db)):
-    """عرض رموز الدخول غير المستخدمة — فقط للرمز الرئيسي"""
+    """عرض رموز الدخول غير المستخدمة — فقط لصاحب الرمز hamozo28"""
     if not is_logged_in(request):
         return RedirectResponse("/login", status_code=302)
-    if not request.session.get("is_master"):
+    if not request.session.get("is_owner"):
         return RedirectResponse("/dashboard?err=notmaster", status_code=302)
     codes = db.query(Passcode).filter(Passcode.used == False, Passcode.is_master == False).order_by(Passcode.created_at.desc()).all()
     return templates.TemplateResponse(request, "passcodes.html", {
@@ -425,6 +430,9 @@ async def generate_upload_file(request: Request, db: Session = Depends(get_db)):
         return RedirectResponse("/login", status_code=302)
 
     form = await request.form()
+    kind = str(form.get("kind") or "guide").strip().lower()
+    if kind not in ("guide", "lesson"):
+        kind = "guide"
     upload = form.get("file")
     if not upload or not hasattr(upload, "read"):
         return RedirectResponse("/dashboard?err=nofile", status_code=302)
@@ -459,6 +467,7 @@ async def generate_upload_file(request: Request, db: Session = Depends(get_db)):
         specialization=result.get("specialization", "غير معروف"),
         subjects_json=json.dumps(result.get("subjects", []), ensure_ascii=False),
         source_filename=filename,
+        kind=kind,
         used=False,
     )
     db.add(ep)
@@ -488,9 +497,14 @@ def _extract_with_regex(text: str) -> dict:
                 "original_name": name,
             })
 
-    # البحث عن التخصص (أنماط شائعة)
-    spec_match = re.search(r'([^\n]{0,50}?(?:MME|MMP|MMC|MMG|MMA|MMH|MMI|MMJ|MMK|MML|MMM)[^\n]{0,50})', text, re.IGNORECASE)
+    # البحث عن التخصص (أنماط شائعة) — مع إزالة البادئة مثل «Spécialité:» أو «التخصص:»
+    spec_match = re.search(r'([^\n]{0,60}?(?:MME|MMP|MMC|MMG|MMA|MMH|MMI|MMJ|MMK|MML|MMM)[^\n]{0,60})', text, re.IGNORECASE)
     specialization = spec_match.group(1).strip() if spec_match else "غير معروف"
+    specialization = re.sub(
+        r'^\s*(?:sp[ée]cialit[ée]|sp[ée]cialite|specialite|fili[èe]re|filiere|التخصص|تخصص|الشعبة|شعبة)\s*[:：\-]\s*',
+        '', specialization, flags=re.IGNORECASE,
+    ).strip()
+    specialization = re.sub(r'\s{2,}', ' ', specialization)
 
     return {"specialization": specialization, "subjects": subjects}
 
@@ -509,7 +523,7 @@ def generate_confirm_form(request: Request, ep_id: int, db: Session = Depends(ge
     subjects = json.loads(ep.subjects_json)
 
     return templates.TemplateResponse(request, "confirm_specialization.html", {
-        "db": db, "ep": ep, "subjects": subjects, "active": "dashboard",
+        "db": db, "ep": ep, "subjects": subjects, "kind": ep.kind or "guide", "active": "dashboard",
     })
 
 
@@ -545,7 +559,7 @@ def generate_subject_form(request: Request, ep_id: int, db: Session = Depends(ge
     subjects = json.loads(ep.subjects_json)
 
     return templates.TemplateResponse(request, "select_subject.html", {
-        "db": db, "ep": ep, "subjects": subjects, "active": "dashboard",
+        "db": db, "ep": ep, "subjects": subjects, "kind": ep.kind or "guide", "active": "dashboard",
     })
 
 
@@ -572,10 +586,14 @@ async def generate_subject(request: Request, ep_id: int, db: Session = Depends(g
     if not subject_name:
         return RedirectResponse(f"/generate/subject/{ep_id}?err=nosubject", status_code=302)
 
-    # توليد الدليل بالذكاء الاصطناعي
-    from .ai_generator import generate_guide_ex
+    # المرحلة 2: التوليد وفق المنهجية (Gemini أو المولد المدمج)
+    from .ai_generator import generate_guide_ex, generate_lesson_ex
     spec_name = ep.specialization
-    title, content, src = generate_guide_ex(spec_name, subject_name)
+    ep_kind = (ep.kind or "guide").lower()
+    if ep_kind == "lesson":
+        title, content, src = generate_lesson_ex(spec_name, subject_name)
+    else:
+        title, content, src = generate_guide_ex(spec_name, subject_name)
 
     # إنشاء المادة إذا لم تكن موجودة
     subj_slug = subject_name.lower().replace(" ", "-")[:80]
@@ -592,12 +610,21 @@ async def generate_subject(request: Request, ep_id: int, db: Session = Depends(g
         db.add(subject)
         db.flush()
 
-    guide = Guide(subject_id=subject.id, title=title, content=content, generator=src)
-    db.add(guide)
+    # المرحلة 3: التخزين في المجلد المناسب (مجلد الدليل أو مجلد الدروس)
+    if ep_kind == "lesson":
+        item = Lesson(subject_id=subject.id, title=title, content=content, generator=src)
+        db.add(item)
+        db.flush()
+        ep.used = True
+        db.commit()
+        return RedirectResponse(f"/view/lesson/{item.id}?ok=generated&src={src}", status_code=302)
+
+    item = Guide(subject_id=subject.id, title=title, content=content, generator=src)
+    db.add(item)
     db.flush()
 
     # حفظ البرنامج كمستخدم
     ep.used = True
     db.commit()
 
-    return RedirectResponse(f"/view/guide/{guide.id}", status_code=302)
+    return RedirectResponse(f"/view/guide/{item.id}?ok=generated&src={src}", status_code=302)

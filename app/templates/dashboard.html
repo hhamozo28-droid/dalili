@@ -67,28 +67,34 @@
 <div class="alert error">⚠️ فشل تحليل الملف: {{ request.query_params.get("err", "")[6:] }}</div>
 {% endif %}
 
-<!-- رفع برنامج التخصص — لتوليد الدليل (3 مراحل) -->
+<!-- المرحلة 1: رفع برنامج التخصص (3 مراحل) — للدليل وللدرس -->
 <div class="section">
-    <h2 class="section-title">📤 توليد الدليل من ملف البرنامج</h2>
-    <form method="POST" action="/generate/upload-file" enctype="multipart/form-data" class="gen-form">
-        <div class="upload-area">
-            <div class="upload-icon">📄⬆️</div>
-            <div class="upload-title">رافع برنامج التخصص</div>
-            <div class="upload-desc">سيتم استخراج التخصص والمواد تلقائياً من البرنامج</div>
-            <div class="upload-formats">صيغ مدعومة: PDF، DOCX، TXT (الحد الأقصى: 10 ميجابايت)</div>
-            <input type="file" name="file" accept=".pdf,.docx,.txt" style="display:none" id="file-input">
-            <button type="button" class="btn btn-accent" style="margin-top:16px" onclick="document.getElementById('file-input').click()">
-                📂 اختيار ملف
-            </button>
-            <p id="file-name" style="margin-top:8px; color:var(--muted); font-size:14px"></p>
+    <h2 class="section-title">📤 المرحلة 1 — رفع برنامج التخصص</h2>
+    <p class="muted" style="margin-bottom:12px">اختر النوع، ارفع ملف البرنامج (PDF / DOCX / TXT)، ثم أكّد التخصص واختر المادة من القائمة المنسدلة (MQ / MC).</p>
+    <div class="gen-row" style="align-items:stretch">
+        {% for k, ico, label, folder in [("guide", "📘", "دليل المتربص", "مجلد الدليل"), ("lesson", "🎥", "درس التكوين المهني", "مجلد الدروس")] %}
+        <div class="field" style="flex:1; min-width:260px">
+            <div class="upload-area">
+                <div class="upload-icon">{{ ico }}⬆️</div>
+                <div class="upload-title">توليد {{ label }}</div>
+                <div class="upload-desc">يُخزَّن في {{ folder }}</div>
+                <form method="POST" action="/generate/upload-file" enctype="multipart/form-data" class="upload-form">
+                    <input type="hidden" name="kind" value="{{ k }}">
+                    <input type="file" name="file" accept=".pdf,.docx,.txt" class="file-input" style="display:none">
+                    <button type="button" class="btn btn-accent choose-btn" style="margin-top:12px">📂 اختيار ملف</button>
+                    <p class="file-name" style="margin-top:8px; color:var(--muted); font-size:14px"></p>
+                    <button type="submit" class="btn btn-block submit-btn" style="display:none; margin-top:8px">استخراج التخصص والمواد ←</button>
+                </form>
+            </div>
         </div>
-        <input type="submit" value="استخراج التخصص والمواد" style="display:none" id="submit-btn">
-    </form>
+        {% endfor %}
+    </div>
+    <p class="muted" style="margin-top:10px; font-size:13px">صيغ مدعومة: PDF، DOCX، TXT — الحد الأقصى 10 ميجابايت.</p>
 </div>
 
 <!-- نموذج التوليد -->
 <div class="section">
-    <h2 class="section-title">⚡ توليد المحتوى</h2>
+    <h2 class="section-title">⚡ توليد سريع (بدون ملف برنامج)</h2>
     <p class="muted" style="margin-bottom:12px">أدخل التخصص والمادة فقط — والذكاء الاصطناعي يولّد المحتوى ويخزّنه في المجلد المناسب.</p>
     <form method="POST" action="/generate" class="gen-form" id="gen-form">
         <div class="gen-row">
@@ -179,11 +185,11 @@
 </div>
 
 <!-- رموز الدخول -->
-{% if request.session.get("is_master") %}
+{% if request.session.get("is_owner") %}
 <div class="section">
     <div class="passcode-box">
         <h3>🔑 رموز الدخول</h3>
-        <p class="muted">أنت الحساب الرئيسي — يمكنك توليد رموز دخول للأساتذة الآخرين. كل رمز يُستخدم مرة واحدة.</p>
+        <p class="muted">أنت صاحب الرمز الرئيسي (hamozo28) — يمكنك توليد رموز دخول للأساتذة الآخرين. كل رمز يُستخدم مرة واحدة.</p>
         <form method="POST" action="/passcode/new" style="display:inline">
             <button type="submit" class="btn btn-ghost">+ إنشاء رمز دخول</button>
         </form>
@@ -194,7 +200,7 @@
 <div class="section">
     <div class="passcode-box" style="opacity:.7">
         <h3>🔑 رموز الدخول</h3>
-        <p class="muted">فقط الحساب الرئيسي (صاحب الرمز الدائم) يمكنه توليد رموز دخول جديدة للأساتذة الآخرين.</p>
+        <p class="muted">فقط صاحب الرمز الرئيسي (hamozo28) يمكنه توليد رموز دخول جديدة للأساتذة الآخرين.</p>
     </div>
 </div>
 {% endif %}
