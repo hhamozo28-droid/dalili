@@ -707,3 +707,21 @@ body {
     .page-icon { width: 56px; height: 56px; font-size: 32px; }
     .hero-title { font-size: 26px; }
 }
+
+/* ===== شارات مصدر التوليد ===== */
+.badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    margin-inline-start: 6px;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+.badge-ai { background: #e0e7ff; color: #3730a3; border: 1px solid #c7d2fe; }
+.badge-builtin { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+.alert.success .btn-small { margin-inline-start: 8px; }
+
+/* مؤشر أثناء التوليد */
+.btn.loading { opacity: .75; pointer-events: none; }

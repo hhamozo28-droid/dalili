@@ -74,3 +74,14 @@ def run_migrations():
                 conn.commit()
     except Exception:
         pass
+
+    # إضافة generator لجدولي guides و lessons (مصدر التوليد: gemini / builtin)
+    for table in ("guides", "lessons"):
+        try:
+            cols = [c["name"] for c in inspector.get_columns(table)]
+            if "generator" not in cols:
+                with engine.connect() as conn:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN generator VARCHAR(20) DEFAULT ''"))
+                    conn.commit()
+        except Exception:
+            pass

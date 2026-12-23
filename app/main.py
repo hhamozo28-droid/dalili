@@ -192,8 +192,11 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
         return RedirectResponse("/login", status_code=302)
     guides = db.query(Guide).order_by(Guide.order.desc(), Guide.created_at.desc()).all()
     lessons = db.query(Lesson).order_by(Lesson.order.desc(), Lesson.created_at.desc()).all()
+    specs = db.query(Specialization).order_by(Specialization.name).all()
+    subjects = db.query(Subject).order_by(Subject.name).all()
     return templates.TemplateResponse(request, "dashboard.html", {
         "db": db, "guides": guides, "lessons": lessons, "active": "dashboard",
+        "specs": specs, "subjects": subjects,
     })
 
 
@@ -211,7 +214,7 @@ def generate(request: Request,
     if not is_logged_in(request):
         return RedirectResponse("/login", status_code=302)
 
-    from .ai_generator import generate_guide, generate_lesson
+    from .ai_generator import generate_guide_ex, generate_lesson_ex
 
     spec_name = specialization.strip()
     subj_name = subject_name.strip()
@@ -236,19 +239,22 @@ def generate(request: Request,
         db.add(subject)
         db.flush()
 
-    # توليد المحتوى حسب الاختيار
+    # توليد المحتوى حسب الاختيار — يُخزَّن في مجلد الدليل أو مجلد الدروس
     if kind == "guide":
-        title, content = generate_guide(spec.name, subject.name)
-        guide = Guide(subject_id=subject.id, title=title, content=content,
+        title, content, src = generate_guide_ex(spec.name, subject.name)
+        guide = Guide(subject_id=subject.id, title=title, content=content, generator=src,
                      order=len(db.query(Guide).filter(Guide.subject_id == subject.id).all()))
         db.add(guide)
+        db.commit()
+        item_id = guide.id
     else:
-        title, content = generate_lesson(spec.name, subject.name)
-        lesson = Lesson(subject_id=subject.id, title=title, content=content,
+        title, content, src = generate_lesson_ex(spec.name, subject.name)
+        lesson = Lesson(subject_id=subject.id, title=title, content=content, generator=src,
                        order=len(db.query(Lesson).filter(Lesson.subject_id == subject.id).all()))
         db.add(lesson)
-    db.commit()
-    return RedirectResponse(f"/dashboard?ok=generated&type={kind}&title={title}", status_code=302)
+        db.commit()
+        item_id = lesson.id
+    return RedirectResponse(f"/dashboard?ok=generated&type={kind}&src={src}&title={title}&id={item_id}", status_code=302)
 
 
 @app.post("/passcode/new")
@@ -567,9 +573,9 @@ async def generate_subject(request: Request, ep_id: int, db: Session = Depends(g
         return RedirectResponse(f"/generate/subject/{ep_id}?err=nosubject", status_code=302)
 
     # توليد الدليل بالذكاء الاصطناعي
-    from .ai_generator import generate_guide
+    from .ai_generator import generate_guide_ex
     spec_name = ep.specialization
-    title, content = generate_guide(spec_name, subject_name)
+    title, content, src = generate_guide_ex(spec_name, subject_name)
 
     # إنشاء المادة إذا لم تكن موجودة
     subj_slug = subject_name.lower().replace(" ", "-")[:80]
@@ -586,8 +592,9 @@ async def generate_subject(request: Request, ep_id: int, db: Session = Depends(g
         db.add(subject)
         db.flush()
 
-    guide = Guide(subject_id=subject.id, title=title, content=content)
+    guide = Guide(subject_id=subject.id, title=title, content=content, generator=src)
     db.add(guide)
+    db.flush()
 
     # حفظ البرنامج كمستخدم
     ep.used = True

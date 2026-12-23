@@ -36,6 +36,16 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
+    // مؤشر أثناء التوليد (قد يستغرق وقتاً مع الذكاء الاصطناعي)
+    var genForm = document.getElementById("gen-form");
+    var genBtn = document.getElementById("gen-btn");
+    if (genForm && genBtn) {
+        genForm.addEventListener("submit", function () {
+            genBtn.classList.add("loading");
+            genBtn.textContent = "⏳ جارٍ التوليد… قد يستغرق حتى دقيقة";
+        });
+    }
+
     // عرض اسم الملف عند الرفع
     var fileInput = document.getElementById("file-input");
     var fileName = document.getElementById("file-name");

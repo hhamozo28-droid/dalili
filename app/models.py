@@ -48,6 +48,7 @@ class Guide(Base):
     subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False)
     title = Column(String(200), nullable=False)
     content = Column(Text, default="")
+    generator = Column(String(20), default="")   # gemini | builtin
     order = Column(Integer, default=0)
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -62,6 +63,7 @@ class Lesson(Base):
     subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False)
     title = Column(String(200), nullable=False)
     content = Column(Text, default="")
+    generator = Column(String(20), default="")   # gemini | builtin
     order = Column(Integer, default=0)
     created_at = Column(DateTime, default=datetime.utcnow)
 

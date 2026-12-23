@@ -25,20 +25,34 @@ def _try_gemini(spec: str, subject: str, kind: str):
     return None
 
 
-def generate_guide(spec: str, subject: str) -> Tuple[str, str]:
-    """توليد دليل المتربص — يستخدم Gemini عند توفر المفتاح، وإلا المولد المدمج"""
+def generate_guide_ex(spec: str, subject: str) -> Tuple[str, str, str]:
+    """توليد دليل المتربص — يُرجع (العنوان، المحتوى، المصدر: gemini|builtin)"""
     result = _try_gemini(spec, subject, "guide")
     if result:
-        return result
-    return _generate_builtin_guide(spec, subject)
+        return result[0], result[1], "gemini"
+    title, content = _generate_builtin_guide(spec, subject)
+    return title, content, "builtin"
+
+
+def generate_lesson_ex(spec: str, subject: str) -> Tuple[str, str, str]:
+    """توليد درس التكوين المهني — يُرجع (العنوان، المحتوى، المصدر: gemini|builtin)"""
+    result = _try_gemini(spec, subject, "lesson")
+    if result:
+        return result[0], result[1], "gemini"
+    title, content = _generate_builtin_lesson(spec, subject)
+    return title, content, "builtin"
+
+
+def generate_guide(spec: str, subject: str) -> Tuple[str, str]:
+    """توليد دليل المتربص — يستخدم Gemini عند توفر المفتاح، وإلا المولد المدمج"""
+    title, content, _src = generate_guide_ex(spec, subject)
+    return title, content
 
 
 def generate_lesson(spec: str, subject: str) -> Tuple[str, str]:
     """توليد درس التكوين المهني — يستخدم Gemini عند توفر المفتاح، وإلا المولد المدمج"""
-    result = _try_gemini(spec, subject, "lesson")
-    if result:
-        return result
-    return _generate_builtin_lesson(spec, subject)
+    title, content, _src = generate_lesson_ex(spec, subject)
+    return title, content
 
 
 # ===== المولد المدمج — يتبع المنهجية الموحدة بالضبط =====
@@ -390,9 +404,20 @@ def _generate_builtin_guide(spec: str, subject: str) -> Tuple[str, str]:
     return title, content
 
 
+def _build_lesson_title(spec: str, subject: str) -> str:
+    """عنوان مناسب للدرس (ليس عنوان دليل)"""
+    templates = [
+        f"درس: {subject}",
+        f"{subject} — {spec}",
+        f"درس {subject} في مجال {spec}",
+        f"أساسيات {subject}",
+    ]
+    return random.choice(templates)
+
+
 def _generate_builtin_lesson(spec: str, subject: str) -> Tuple[str, str]:
     """توليد درس التكوين المهني بالمولد المدمج (مختصر)"""
-    title = _build_title(spec, subject)
+    title = _build_lesson_title(spec, subject)
     content = f"""<h3>الأهداف</h3>
 <ul>
 <li>فهم المفاهيم الأساسية لـ {subject} في مجال {spec}</li>

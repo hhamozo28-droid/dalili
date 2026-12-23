@@ -33,7 +33,17 @@
 
 <!-- رسائل نجاح/خطأ -->
 {% if request.query_params.get("ok") == "generated" %}
-<div class="alert success">✅ تم توليد {% if request.query_params.get("type") == "guide" %}دليل{% else %}درس{% endif %} جديد: «{{ request.query_params.get("title") }}»</div>
+<div class="alert success">
+    ✅ تم توليد {% if request.query_params.get("type") == "guide" %}دليل المتربص{% else %}درس{% endif %} جديد: «{{ request.query_params.get("title") }}»
+    {% if request.query_params.get("src") == "gemini" %}
+    <span class="badge badge-ai">🤖 Gemini</span>
+    {% else %}
+    <span class="badge badge-builtin">⚙️ المولد المدمج</span>
+    {% endif %}
+    {% if request.query_params.get("id") %}
+    <a class="btn btn-small btn-ghost" href="/{{ 'view/guide' if request.query_params.get('type') == 'guide' else 'view/lesson' }}/{{ request.query_params.get('id') }}">فتح المحتوى</a>
+    {% endif %}
+</div>
 {% endif %}
 {% if request.query_params.get("err") == "missing" %}
 <div class="alert error">⚠️ الرجاء إدخال التخصص والمادة</div>
@@ -79,31 +89,42 @@
 <!-- نموذج التوليد -->
 <div class="section">
     <h2 class="section-title">⚡ توليد المحتوى</h2>
-    <form method="POST" action="/generate" class="gen-form">
+    <p class="muted" style="margin-bottom:12px">أدخل التخصص والمادة فقط — والذكاء الاصطناعي يولّد المحتوى ويخزّنه في المجلد المناسب.</p>
+    <form method="POST" action="/generate" class="gen-form" id="gen-form">
         <div class="gen-row">
             <div class="field">
-                <label>النوع</label>
-                <select name="kind" required>
-                    <option value="guide">📘 دليل المتربص</option>
-                    <option value="lesson">🎥 درس التكوين المهني</option>
+                <label>النوع (المجلد)</label>
+                <select name="kind" id="kind-select" required>
+                    <option value="guide">📘 دليل المتربص → مجلد الدليل</option>
+                    <option value="lesson">🎥 درس التكوين المهني → مجلد الدروس</option>
                 </select>
             </div>
             <div class="field">
                 <label>التخصص *</label>
-                <input type="text" name="specialization" placeholder="مثال: الإلكتروني" required>
+                <input type="text" name="specialization" list="spec-list" placeholder="مثال: ميكانيك إصلاح المركبات الخفيفة" required>
+                <datalist id="spec-list">
+                    {% for sp in specs or [] %}
+                    <option value="{{ sp.name }}"></option>
+                    {% endfor %}
+                </datalist>
             </div>
             <div class="field">
                 <label>المادة *</label>
-                <input type="text" name="subject_name" placeholder="مثال: الأساسيات الإلكترونية" required>
+                <input type="text" name="subject_name" list="subject-list" placeholder="مثال: ضبط المحرك" required>
+                <datalist id="subject-list">
+                    {% for sb in subjects or [] %}
+                    <option value="{{ sb.name }}"></option>
+                    {% endfor %}
+                </datalist>
             </div>
         </div>
-        <button type="submit" class="btn btn-accent btn-block">✨ توليد المحتوى</button>
+        <button type="submit" class="btn btn-accent btn-block" id="gen-btn">✨ توليد المحتوى</button>
     </form>
 </div>
 
-<!-- مجلد الدليلي -->
+<!-- مجلد الدليل -->
 <div class="section">
-    <h2 class="section-title">📁 مجلد الدليلي ({{ guides|length }})</h2>
+    <h2 class="section-title">📁 مجلد الدليل — دليل المتربص ({{ guides|length }})</h2>
     {% if guides %}
     <div class="content-grid">
         {% for guide in guides %}
@@ -113,6 +134,7 @@
                 <div class="card-body">
                     <h3 class="card-title">{{ guide.title }}</h3>
                     <p class="card-meta">{{ guide.subject.name }} · {{ guide.subject.specialization.name }}</p>
+                    {% if guide.generator == "gemini" %}<span class="badge badge-ai">🤖 Gemini</span>{% elif guide.generator %}<span class="badge badge-builtin">⚙️ المولد المدمج</span>{% endif %}
                 </div>
                 <span class="list-arrow">→</span>
             </a>
@@ -130,7 +152,7 @@
 
 <!-- مجلد دروسي -->
 <div class="section">
-    <h2 class="section-title">📂 مجلد دروسي ({{ lessons|length }})</h2>
+    <h2 class="section-title">📂 مجلد الدروس ({{ lessons|length }})</h2>
     {% if lessons %}
     <div class="content-grid">
         {% for lesson in lessons %}
@@ -140,6 +162,7 @@
                 <div class="card-body">
                     <h3 class="card-title">{{ lesson.title }}</h3>
                     <p class="card-meta">{{ lesson.subject.name }} · {{ lesson.subject.specialization.name }}</p>
+                    {% if lesson.generator == "gemini" %}<span class="badge badge-ai">🤖 Gemini</span>{% elif lesson.generator %}<span class="badge badge-builtin">⚙️ المولد المدمج</span>{% endif %}
                 </div>
                 <span class="list-arrow">→</span>
             </a>
