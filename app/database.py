@@ -11,6 +11,7 @@
 """
 import os
 import sys
+import tempfile
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.pool import NullPool
@@ -25,6 +26,12 @@ def data_dir() -> str:
     if override:
         os.makedirs(override, exist_ok=True)
         return override
+    if os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"):
+        # على Serverless نظام الملفات للقراءة فقط عدا /tmp
+        # (مؤقّت: تُفقد البيانات عند إعادة التشغيل — للديمومة عيّن DATABASE_URL من Neon)
+        path = os.path.join(tempfile.gettempdir(), "dalili")
+        os.makedirs(path, exist_ok=True)
+        return path
     if FROZEN:
         # البرنامج المُجمَّع: لا نكتب داخل مجلد التثبيت (قد يكون للقراءة فقط)
         if sys.platform.startswith("win"):
