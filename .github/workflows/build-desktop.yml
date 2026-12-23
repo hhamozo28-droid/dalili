@@ -1,0 +1,57 @@
+name: build-desktop
+
+# يبني تطبيق الحاسوب (Windows / Linux / macOS) تلقائياً عند كل دفع
+# ويجعل الملفات التنفيذية قابلة للتنزيل من صفحة Actions (Artifacts).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "desktop.py"
+      - "scripts/build_desktop.py"
+      - "requirements*.txt"
+      - ".github/workflows/build-desktop.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: dalili-windows.exe
+          - os: ubuntu-latest
+            artifact: dalili-linux
+          - os: macos-latest
+            artifact: dalili-macos
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pywebview pyinstaller
+
+      - name: Build executable
+        run: python scripts/build_desktop.py --console
+
+      - name: Smoke test (server starts, then exits)
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then BIN="dist/dalili.exe"; else BIN="dist/dalili"; fi
+          "$BIN" --check
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            dist/dalili
+            dist/dalili.exe
+          if-no-files-found: error

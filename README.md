@@ -2,8 +2,11 @@
 
 **تطبيق تعليمي للأساتذة — التكوين المهني**
 
-> تقنية FastAPI + Google Gemini AI  
-> واجهة عربية RTL متجاوبة — تعمل على الكمبيوتر والهاتف
+**📱💻 تطبيق ويب + تطبيق هاتف (PWA) + برنامج حاسوب (ملف تنفيذي واحد)** — كلها من الكود نفسه
+
+> تقنية FastAPI (Python) + ذكاء اصطناعي (Gemini / مزوّدات مجانية بدون مفتاح / مولد مدمج)  
+> واجهة عربية RTL متجاوبة — تعمل على الكمبيوتر والهاتف  
+> دليل البناء (هاتف + حاسوب): [BUILD.md](BUILD.md) — دليل النشر: [DEPLOY.md](DEPLOY.md)
 
 ---
 
@@ -16,12 +19,14 @@
 - المحتوى يُخزن في قاعدة البيانات ويُعرض للأساتذة
 
 ### 🔐 نظام الدخول الآمن
+- التطبيق **للأساتذة فقط** (لا حسابات للطلاب)
 - **رمز دخول مرة واحدة** — كل رمز يُستخدم مرة واحدة فقط
-- الأساتذة المسجّلون يمكنهم إنشاء رموز جديدة للآخرين
+- صاحب الرمز الرئيسي `hamozo28` فقط يمكنه إنشاء رموز جديدة للأساتذة الآخرين
 
 ### 📁 مجلدات المحتوى
-- **مجلد الدليلي** — جميع الأدلة المُولَّدة
-- **مجلد دروسي** — جميع الدروس المُولَّدة
+- **مجلد الدليل** — جميع أدلة المتربص المُولَّدة (كل دليل يخص مادة في تخصص)
+- **مجلد الدروس** — جميع دروس التكوين المهني المُولَّدة (كل درس يخص مادة في تخصص)
+- المادة فريدة **داخل تخصصها**: «ضبط المحرك» في الميكانيك ≠ «ضبط المحرك» في تخصص آخر
 
 ### ✎️ تعديل وحذف المحتوى
 - تعديل العناوين والمحتوى
@@ -29,6 +34,13 @@
 
 ### 📊 إحصائيات
 - عرض إجمالي الأدلة والدروس في اللوحة
+
+### 📱💻 تطبيق هاتف وحاسوب
+- **PWA**: تثبيت على الهاتف (Android/iPhone) والحاسوب مباشرة من المتصفح (زر «📲 تثبيت التطبيق»)
+- **Service Worker**: الصفحات التي زرتها تبقى متاحة بدون إنترنت + صفحة تنبيه عند الانقطاع
+- **برنامج حاسوب**: نافذة أصلية عبر `desktop.py` + ملف تنفيذي واحد عبر `scripts/build_desktop.py`
+- **بناء تلقائي**: `.github/workflows/build-desktop.yml` يبني نسخ Windows/Linux/macOS في GitHub Actions
+- **🖨️ طباعة / حفظ PDF** لأي دليل أو درس (تنسيق طباعة خاص)
 
 ## 🤖 الذكاء الاصطناعي
 
@@ -109,23 +121,50 @@ python run.py
 
 ثم افتح http://localhost:8000
 
+### 📱 كتطبيق هاتف (PWA)
+افتح رابط التطبيق على الهاتف ← زر «📲 تثبيت التطبيق» (أو: المشاركة ← إضافة إلى الشاشة الرئيسية).
+
+### 💻 كبرنامج حاسوب
+```bash
+pip install -r requirements-desktop.txt   # pywebview + pyinstaller
+python desktop.py                         # نافذة أصلية
+python scripts/build_desktop.py           # ملف تنفيذي واحد: dist/dalili(.exe)
+```
+تفاصيل كاملة: [BUILD.md](BUILD.md)
+
+### 🧪 الاختبارات
+```bash
+pip install -r requirements-dev.txt
+FREE_AI_ENABLED=0 pytest -q      # الدخول، الرموز لمرة واحدة، التوليد، التعديل، الحذف، PWA
+```
+
 ## 📁 الهيكل
 
 ```
 dalili/
 ├── app/
-│   ├── main.py          # تطبيق FastAPI + auth
-│   ├── ai_api.py        # توصيل Google Gemini
-│   ├── ai_generator.py  # محرك التوليد
-│   ├── models.py        # نماذج البيانات
-│   ├── database.py      # اتصال SQLite
+│   ├── main.py          # تطبيق FastAPI + auth + PWA routes
+│   ├── ai_api.py        # توصيل Google Gemini + سلسلة المزوّدين
+│   ├── ai_free.py       # مزوّدات مجانية بدون مفتاح (GitHub Models / Pollinations / LLM7)
+│   ├── ai_generator.py  # محرك التوليد + المولد المدمج
+│   ├── slugs.py         # مساعدات التخصص/المادة (فريدة داخل التخصص)
+│   ├── models.py        # نماذج البيانات (تخصص → مادة → أدلة + دروس)
+│   ├── database.py      # SQLite محلي/مكتبي أو PostgreSQL (Neon)
+│   ├── session_mw.py    # جلسات تتكيّف مع HTTP/HTTPS
 │   ├── seed.py          # رموز دخول تجريبية
-│   ├── templates/       # صفحات عربية RTL
-│   └── static/          # CSS / JS
-├── data/dalili.db
-├── .env                 # API Key (لا يُنشر)
-├── .env.example
-├── requirements.txt
+│   ├── templates/       # صفحات عربية RTL (+ offline.html)
+│   └── static/          # CSS / JS / manifest.webmanifest / sw.js / icons
+├── desktop.py           # تشغيل كبرنامج حاسوب (نافذة أصلية)
+├── scripts/
+│   ├── build_desktop.py # تجميع ملف تنفيذي (PyInstaller)
+│   ├── make_icons.py    # توليد الأيقونات (PWA + favicon)
+│   └── check_connections.py
+├── tests/test_app.py    # اختبارات pytest
+├── .github/workflows/build-desktop.yml   # بناء تلقائي Windows/Linux/macOS
+├── api/index.py         # مدخل Vercel Serverless
+├── data/dalili.db       # (محلي) — في نسخة الحاسوب: مجلد بيانات المستخدم
+├── requirements.txt / requirements-desktop.txt / requirements-dev.txt
+├── BUILD.md / DEPLOY.md
 └── run.py
 ```
 
@@ -134,11 +173,12 @@ dalili/
 | الجزء | التقنية |
 |--------|----------|
 | الخادم | FastAPI + Uvicorn |
-| الذكاء الاصطناعي | Google Gemini (مجاني) |
-| الواجهة | HTML/CSS/JS (Jinja2) |
-| قاعدة البيانات | SQLite + SQLAlchemy |
-| التصميم | RTL عربي متجاوب |
-| الجلسات | SessionMiddleware |
+| الذكاء الاصطناعي | Gemini / GitHub Models / Pollinations / LLM7 / مولد مدمج |
+| الواجهة | HTML/CSS/JS (Jinja2) — RTL عربي متجاوب |
+| قاعدة البيانات | SQLite (محلي/مكتبي) أو PostgreSQL/Neon (Vercel) |
+| تطبيق الهاتف | PWA (manifest + Service Worker + أيقونات) |
+| تطبيق الحاسوب | pywebview + PyInstaller (ملف تنفيذي واحد) |
+| الجلسات | SessionMiddleware (متكيّف HTTP/HTTPS) |
 
 ---
 

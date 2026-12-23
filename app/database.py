@@ -1,17 +1,44 @@
 """
 اتصال بقاعدة البيانات
-يدعم PostgreSQL (Neon / Vercel) و SQLite (للتطوير المحلي)
+يدعم PostgreSQL (Neon / Vercel) و SQLite (للتطوير المحلي وتطبيق الحاسوب)
 
 - محلياً: SQLite في data/dalili.db
+- تطبيق الحاسوب (PyInstaller): SQLite في مجلد بيانات المستخدم
+  (Windows: %APPDATA%/dalili — Linux: ~/.local/share/dalili — macOS: ~/Library/Application Support/dalili)
+  ويمكن تغييره عبر DALILI_DATA_DIR
 - على Vercel: عيّن DATABASE_URL (Neon) وسيتم تحويلها تلقائياً إلى
   postgresql+psycopg:// مع sslmode=require
 """
 import os
+import sys
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 from sqlalchemy.pool import NullPool
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+FROZEN = bool(getattr(sys, "frozen", False))  # يعمل كبرنامج حاسوب مُجمَّع (PyInstaller)
+
+
+def data_dir() -> str:
+    """مجلد البيانات (قاعدة SQLite) — قابل للكتابة دائماً"""
+    override = os.environ.get("DALILI_DATA_DIR", "").strip()
+    if override:
+        os.makedirs(override, exist_ok=True)
+        return override
+    if FROZEN:
+        # البرنامج المُجمَّع: لا نكتب داخل مجلد التثبيت (قد يكون للقراءة فقط)
+        if sys.platform.startswith("win"):
+            base = os.environ.get("APPDATA") or os.path.expanduser("~")
+        elif sys.platform == "darwin":
+            base = os.path.join(os.path.expanduser("~"), "Library", "Application Support")
+        else:
+            base = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
+        path = os.path.join(base, "dalili")
+    else:
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        path = os.path.join(root, "data")
+    os.makedirs(path, exist_ok=True)
+    return path
 
 
 def _normalize_db_url(url: str) -> str:
@@ -28,7 +55,7 @@ def _normalize_db_url(url: str) -> str:
     return url
 
 
-if DATABASE_URL:
+if DATABASE_URL and not DATABASE_URL.startswith("sqlite"):
     # PostgreSQL — للنشر على Vercel (Neon, Supabase, ...)
     DB_URL = _normalize_db_url(DATABASE_URL)
     serverless = bool(os.environ.get("VERCEL") or os.environ.get("AWS_LAMBDA_FUNCTION_NAME"))
@@ -40,15 +67,12 @@ if DATABASE_URL:
         engine_kwargs.update(pool_size=5, max_overflow=10)
     engine = create_engine(DB_URL, **engine_kwargs)
 else:
-    # SQLite — للتطوير المحلي
-    BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    DB_PATH = os.path.join(BASE_DIR, "data", "dalili.db")
-    # إنشاء مجلد data تلقائياً إذا لم يكن موجوداً (وإلا يفشل SQLite)
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    engine = create_engine(
-        f"sqlite:///{DB_PATH}",
-        connect_args={"check_same_thread": False},
-    )
+    # SQLite — للتطوير المحلي وتطبيق الحاسوب
+    if DATABASE_URL:  # رابط sqlite صريح: sqlite:///path/to/file.db
+        DB_URL = DATABASE_URL
+    else:
+        DB_URL = f"sqlite:///{os.path.join(data_dir(), 'dalili.db')}"
+    engine = create_engine(DB_URL, connect_args={"check_same_thread": False})
 
 
 def db_backend() -> str:

@@ -10,7 +10,7 @@ from datetime import datetime
 from dotenv import load_dotenv
 load_dotenv()
 from fastapi import FastAPI, Request, Depends, Form
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
@@ -19,6 +19,7 @@ import os
 from .database import SessionLocal, run_migrations
 from .session_mw import AdaptiveSessionMiddleware
 from .models import Specialization, Subject, Guide, Lesson, Passcode, ExtractedProgram, init_db, get_db
+from .slugs import get_or_create_specialization, get_or_create_subject
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
@@ -140,6 +141,35 @@ def api_status_ai():
     return check_connection()
 
 
+# ===== تطبيق ويب تقدّمي (PWA) — للهاتف والحاسوب =====
+
+@app.get("/manifest.webmanifest")
+def pwa_manifest():
+    """ملف تعريف التطبيق (PWA) — يسمح بتثبيته على الهاتف والحاسوب"""
+    return FileResponse(
+        os.path.join(BASE_DIR, "static", "manifest.webmanifest"),
+        media_type="application/manifest+json",
+    )
+
+
+@app.get("/sw.js")
+def pwa_service_worker():
+    """Service Worker — يُقدَّم من الجذر ليتحكّم في كل الصفحات"""
+    resp = FileResponse(
+        os.path.join(BASE_DIR, "static", "sw.js"),
+        media_type="application/javascript",
+    )
+    resp.headers["Service-Worker-Allowed"] = "/"
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
+
+@app.get("/offline", response_class=HTMLResponse)
+def offline_page(request: Request):
+    """صفحة بديلة تُعرض عند انقطاع الإنترنت (يخزّنها الـ Service Worker)"""
+    return templates.TemplateResponse(request, "offline.html", {})
+
+
 @app.get("/", response_class="HTML")
 def home(request: Request):
     if is_logged_in(request):
@@ -207,9 +237,9 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
 
 @app.post("/generate", response_class="HTML")
 def generate(request: Request,
-             kind: str = Form(...),           # "guide" أو "lesson"
-             specialization: str = Form(...),
-             subject_name: str = Form(...),
+             kind: str = Form("guide"),        # "guide" أو "lesson"
+             specialization: str = Form(""),
+             subject_name: str = Form(""),
              db: Session = Depends(get_db)):
     """
     توليد دليل أو درس.
@@ -226,23 +256,9 @@ def generate(request: Request,
     if not spec_name or not subj_name:
         return RedirectResponse("/dashboard?err=missing", status_code=302)
 
-    # العثور على التخصص أو إنشاء جديد
-    slug = spec_name.lower().replace(" ", "-")
-    spec = db.query(Specialization).filter(Specialization.slug == slug).first()
-    if not spec:
-        spec = Specialization(name=spec_name, slug=slug, description="", icon="📘",
-                              order=len(db.query(Specialization).all()))
-        db.add(spec)
-        db.flush()
-
-    # العثور على المادة أو إنشاء جديد
-    subj_slug = subj_name.lower().replace(" ", "-")
-    subject = db.query(Subject).filter(Subject.slug == subj_slug).first()
-    if not subject:
-        subject = Subject(specialization_id=spec.id, name=subj_name, slug=subj_slug,
-                         description="", icon="📚", order=0)
-        db.add(subject)
-        db.flush()
+    # العثور على التخصص أو إنشاؤه، ثم المادة داخل التخصص (أو إنشاؤها)
+    spec = get_or_create_specialization(db, spec_name)
+    subject = get_or_create_subject(db, spec, subj_name)
 
     # توليد المحتوى حسب الاختيار — يُخزَّن في مجلد الدليل أو مجلد الدروس
     if kind == "guide":
@@ -318,8 +334,26 @@ def view_lesson(request: Request, id: int, db: Session = Depends(get_db)):
 
 @app.get("/api/specializations")
 def api_specializations(db: Session = Depends(get_db)):
-    specs = db.query(Specialization).order_by(Specialization.order).all()
-    return [{"id": s.id, "name": s.name, "slug": s.slug, "description": s.description} for s in specs]
+    """قائمة التخصصات مع موادّها وأعداد الأدلة والدروس — للاستعلام من أي واجهة"""
+    specs = db.query(Specialization).order_by(Specialization.order, Specialization.name).all()
+    return [
+        {
+            "id": s.id,
+            "name": s.name,
+            "slug": s.slug,
+            "description": s.description,
+            "subjects": [
+                {
+                    "id": sub.id,
+                    "name": sub.name,
+                    "guides": len(sub.guides),
+                    "lessons": len(sub.lessons),
+                }
+                for sub in s.subjects
+            ],
+        }
+        for s in specs
+    ]
 
 
 # ===== تعديل المحتوى =====
@@ -595,20 +629,9 @@ async def generate_subject(request: Request, ep_id: int, db: Session = Depends(g
     else:
         title, content, src = generate_guide_ex(spec_name, subject_name)
 
-    # إنشاء المادة إذا لم تكن موجودة
-    subj_slug = subject_name.lower().replace(" ", "-")[:80]
-    subject = db.query(Subject).filter(Subject.slug == subj_slug).first()
-    if not subject:
-        # إنشاء تخصص إذا لم يكن موجوداً
-        spec_slug = spec_name.lower().replace(" ", "-")[:80]
-        spec = db.query(Specialization).filter(Specialization.slug == spec_slug).first()
-        if not spec:
-            spec = Specialization(name=spec_name, slug=spec_slug, description="", icon="📘")
-            db.add(spec)
-            db.flush()
-        subject = Subject(specialization_id=spec.id, name=subject_name, slug=subj_slug, description="", icon="📚")
-        db.add(subject)
-        db.flush()
+    # إنشاء/العثور على التخصص ثم المادة داخله
+    spec = get_or_create_specialization(db, spec_name)
+    subject = get_or_create_subject(db, spec, subject_name)
 
     # المرحلة 3: التخزين في المجلد المناسب (مجلد الدليل أو مجلد الدروس)
     if ep_kind == "lesson":

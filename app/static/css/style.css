@@ -727,3 +727,20 @@ body {
 .btn.loading { opacity: .75; pointer-events: none; }
 
 .badge-free { background: #ccfbf1; color: #0f766e; border: 1px solid #99f6e4; }
+
+/* ===== تطبيق ويب تقدّمي (PWA) + الطباعة ===== */
+.install-link { font-weight: 700; color: var(--primary); }
+
+@media print {
+    .header, .footer, .breadcrumb, .print-hide, .card-actions, .menu-toggle { display: none !important; }
+    body { background: #fff; }
+    .container { max-width: 100%; padding: 0; }
+    .content, .content-body { box-shadow: none; border: 0; padding: 0; }
+    .worksheet, .case, .skill-card { break-inside: avoid; page-break-inside: avoid; }
+    a { color: inherit; text-decoration: none; }
+}
+
+/* أمان المنطقة السفلية على الهواتف (شاشات ذات notch) */
+@supports (padding: env(safe-area-inset-bottom)) {
+    .footer { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+}

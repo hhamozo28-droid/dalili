@@ -36,6 +36,35 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
+    // تسجيل Service Worker — يجعل التطبيق قابلاً للتثبيت ويعمل بدون إنترنت للصفحات المخزّنة
+    if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+            navigator.serviceWorker.register("/sw.js").catch(function () { /* تجاهل */ });
+        });
+    }
+
+    // زرّ «تثبيت التطبيق» (يظهر عندما يسمح المتصفح بذلك — الهاتف أو الحاسوب)
+    var installBtn = document.getElementById("install-app");
+    var deferredPrompt = null;
+    window.addEventListener("beforeinstallprompt", function (e) {
+        e.preventDefault();
+        deferredPrompt = e;
+        if (installBtn) installBtn.style.display = "inline-block";
+    });
+    if (installBtn) {
+        installBtn.addEventListener("click", function () {
+            if (!deferredPrompt) return;
+            deferredPrompt.prompt();
+            deferredPrompt.userChoice.then(function () {
+                deferredPrompt = null;
+                installBtn.style.display = "none";
+            });
+        });
+    }
+    window.addEventListener("appinstalled", function () {
+        if (installBtn) installBtn.style.display = "none";
+    });
+
     // مؤشر أثناء التوليد (قد يستغرق وقتاً مع الذكاء الاصطناعي)
     var genForm = document.getElementById("gen-form");
     var genBtn = document.getElementById("gen-btn");

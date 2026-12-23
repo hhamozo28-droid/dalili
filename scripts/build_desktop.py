@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""
+بناء تطبيق dalili كبرنامج حاسوب (ملف تنفيذي واحد) باستعمال PyInstaller.
+
+المتطلبات (مرة واحدة):
+    pip install pyinstaller pywebview
+
+الاستعمال:
+    python scripts/build_desktop.py            # بناء لل نظام الحالي
+    python scripts/build_desktop.py --console  # إظهار نافذة الطرفية (للتشخيص)
+
+النتيجة:
+    dist/dalili.exe   (Windows)  |  dist/dalili   (Linux/macOS)
+
+ملاحظة: PyInstaller يبني لكل نظام على حدة — لبناء نسخة Windows شغّل السكربت
+على Windows (أو عبر GitHub Actions: .github/workflows/build-desktop.yml).
+"""
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def main() -> int:
+    try:
+        import PyInstaller  # noqa: F401
+    except ImportError:
+        print("❌ PyInstaller غير مثبّت. نفّذ: pip install pyinstaller pywebview")
+        return 1
+
+    console = "--console" in sys.argv
+
+    args = [
+        sys.executable, "-m", "PyInstaller",
+        "--noconfirm", "--clean", "--onefile",
+        "--name", "dalili",
+        "--console" if console else "--windowed",
+        # القوالب والملفات الثابتة تُنسخ داخل الحزمة بنفس المسار app/...
+        "--add-data", f"{os.path.join(ROOT, 'app', 'templates')}{os.pathsep}app/templates",
+        "--add-data", f"{os.path.join(ROOT, 'app', 'static')}{os.pathsep}app/static",
+        # استيرادات ديناميكية لا يكتشفها PyInstaller تلقائياً
+        "--hidden-import", "uvicorn.logging",
+        "--hidden-import", "uvicorn.loops.auto",
+        "--hidden-import", "uvicorn.loops.asyncio",
+        "--hidden-import", "uvicorn.protocols.http.auto",
+        "--hidden-import", "uvicorn.protocols.http.h11_impl",
+        "--hidden-import", "uvicorn.protocols.websockets.auto",
+        "--hidden-import", "uvicorn.lifespan.on",
+        "--hidden-import", "uvicorn.lifespan.off",
+        "--hidden-import", "sqlalchemy.dialects.sqlite",
+        "--hidden-import", "python_multipart",
+        # pywebview (اختيارية) — تُضمَّن إن كانت مثبّتة
+        "--collect-submodules", "webview",
+        "--paths", ROOT,
+        os.path.join(ROOT, "desktop.py"),
+    ]
+
+    print("🔨 بناء تطبيق الحاسوب:", " ".join(args[2:]))
+    result = subprocess.run(args, cwd=ROOT)
+    if result.returncode != 0:
+        print("❌ فشل البناء")
+        return result.returncode
+
+    exe = "dalili.exe" if os.name == "nt" else "dalili"
+    print(f"✅ تم البناء: dist/{exe}")
+    print("   شغّله مباشرة — قاعدة البيانات تُخزَّن في مجلد بيانات المستخدم.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

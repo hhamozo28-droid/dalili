@@ -25,7 +25,9 @@
     </div>
 </article>
 
-<div style="margin-top: 20px">
+<div style="margin-top: 20px; display:flex; gap:10px; flex-wrap:wrap" class="print-hide">
     <a href="/dashboard" class="btn btn-ghost">← العودة لللوحة</a>
+    <button type="button" class="btn" onclick="window.print()">🖨️ طباعة / حفظ PDF</button>
+    <a href="/edit/guide/{{ guide.id }}" class="btn btn-ghost">✎ تعديل</a>
 </div>
 {% endblock %}

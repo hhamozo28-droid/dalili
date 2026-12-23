@@ -2,8 +2,19 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>{% block title %}dalili{% endblock %} — التكوين المهني</title>
+    <meta name="theme-color" content="#1e40af">
+    <meta name="description" content="dalili — تطبيق الأساتذة لتوليد أدلة المتربص ودروس التكوين المهني بالذكاء الاصطناعي">
+    <!-- تطبيق ويب تقدّمي (PWA): قابل للتثبيت على الهاتف والحاسوب -->
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/static/favicon.ico" sizes="any">
+    <link rel="icon" type="image/png" href="/static/favicon-32.png">
+    <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="dalili">
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
 <body>
@@ -19,6 +30,7 @@
                 {% if request.session.get("is_owner") %}
                 <a href="/passcodes" class="nav-link {% if active == 'passcodes' %}active{% endif %}">رموز الدخول</a>
                 {% endif %}
+                <button id="install-app" class="nav-link install-link" style="display:none; border:0; background:none; cursor:pointer;">📲 تثبيت التطبيق</button>
                 <a href="/logout" class="nav-link logout-link">خروج</a>
             </nav>
             <button class="menu-toggle" aria-label="القائمة">☰</button>

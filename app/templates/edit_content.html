@@ -30,10 +30,10 @@
     <div style="display:flex; gap:10px; flex-wrap:wrap">
         <button type="submit" class="btn">حفظ التعديلات</button>
         {% if kind == "guide" %}
-        <a href="/view/guide/{{ item.id }}" class="btn btn-ghost">取消</a>
+        <a href="/view/guide/{{ item.id }}" class="btn btn-ghost">إلغاء</a>
         <a href="/delete/guide/{{ item.id }}" class="btn btn-danger">🗑 حذف</a>
         {% else %}
-        <a href="/view/lesson/{{ item.id }}" class="btn btn-ghost">取消</a>
+        <a href="/view/lesson/{{ item.id }}" class="btn btn-ghost">إلغاء</a>
         <a href="/delete/lesson/{{ item.id }}" class="btn btn-danger">🗑 حذف</a>
         {% endif %}
     </div>

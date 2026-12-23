@@ -158,6 +158,72 @@ def _extract_title(text: str) -> str:
     return text
 
 
+# ===== تنظيف ردّ الذكاء الاصطناعي =====
+# النماذج المجانية غالباً تُحيط الردّ بـ ```html أو تكتب سطوراً قبله (بأي لغة)
+# أو ترجع <!DOCTYPE html>... — وهذا يفسد العرض داخل الصفحة. ننظّفه دائماً.
+
+_GENERIC_TITLES = {
+    "المقدمة", "مقدمة", "مقدمة عامة", "الفهرس", "فهرس", "المحتويات", "محتوى",
+    "العنوان", "دليل المتربص", "الدرس", "درس", "مقدمة الدليل",
+}
+
+_CONTENT_TAG_RE = re.compile(r"<(h1|h2|h3|h4|div|p|ul|ol|section|table)\b", re.IGNORECASE)
+
+
+def _repair_truncated_html(text: str) -> str:
+    """إصلاح المحتوى المقطوع (حدّ الرموز): إزالة وسم ناقص وإغلاق الوسوم المفتوحة"""
+    if not text:
+        return text
+
+    # 1) وسم مفتوح لم يُغلق: <p style=... بدون > → نحذف آخر '<' وما بعدها
+    last_lt = text.rfind("<")
+    if last_lt != -1 and ">" not in text[last_lt:]:
+        text = text[:last_lt]
+
+    # 2) إذا انتهى النص داخل وسم/حاوية مفتوحة، نغلقها
+    for tag in ("p", "li", "div", "section", "article"):
+        opened = len(re.findall(rf"<{tag}\b", text, re.IGNORECASE))
+        closed = len(re.findall(rf"</{tag}\s*>", text, re.IGNORECASE))
+        if opened > closed:
+            text = text.rstrip() + (f"</{tag}>" * (opened - closed))
+    return text
+
+
+def _clean_llm_html(raw: str) -> str:
+    """تنظيف ردّ الذكاء الاصطناعي ليصبح HTML نظيفاً جاهزاً للعرض"""
+    if not raw:
+        return ""
+    text = raw.strip()
+
+    # 1) كتلة مسوّرة ```html ... ``` (أكثر ما يفعله النماذج المجانية)
+    m = re.search(r"```(?:html|HTML)?\s*(.*?)```", text, re.DOTALL)
+    if m and _CONTENT_TAG_RE.search(m.group(1)):
+        text = m.group(1).strip()
+    else:
+        text = re.sub(r"^```(?:html|HTML)?\s*", "", text, flags=re.IGNORECASE)
+        text = re.sub(r"\s*```\s*$", "", text)
+
+    # 2) إزالة أغلفة المستند الكاملة
+    text = re.sub(r"<!DOCTYPE[^>]*>", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"<head\b.*?</head>", "", text, flags=re.IGNORECASE | re.DOTALL)
+    text = re.sub(r"</?html[^>]*>", "", text, flags=re.IGNORECASE)
+    text = re.sub(r"</?body[^>]*>", "", text, flags=re.IGNORECASE)
+
+    # 3) إسقاط أي كلام قبل أول وسم محتوى (عربي/صيني/إنجليزي...)
+    m = _CONTENT_TAG_RE.search(text)
+    if m and m.start() > 0:
+        text = text[m.start():]
+
+    # 4) إسقاط أي كلام بعد آخر وسم إغلاق
+    last_close = text.rfind(">")
+    if last_close != -1 and last_close < len(text) - 1:
+        tail = text[last_close + 1:].strip()
+        if tail and "<" not in tail:
+            text = text[:last_close + 1]
+
+    return _repair_truncated_html(text).strip()
+
+
 # ===== توليد الدليل الكامل (المنهجية الموحدة) =====
 
 _GUIDE_METHODOLOGY = """أنت أستاذ متخصص في التكوين المهني الجزائري، ولديك خبرة طويلة في إعداد أدلة المتربصين.
@@ -232,17 +298,22 @@ _GUIDE_METHODOLOGY = """أنت أستاذ متخصص في التكوين الم�
 - لا تستخدم Markdown، فقط HTML
 - لا تضيف أي نص خارج الهيكل المحدد
 
+ابدأ الرد مباشرة بـ <h2>المقدمة</h2> وانتهِ بآخر وسم إغلاق. ممنوع منعاً باتاً: أسوار ``` أو ```html، أو <!DOCTYPE>، أو <html>/<head>/<body>، أو أي كلام/شرح قبل المحتوى أو بعده.
+
 أرجع محتوى HTML الكامل للدليل فقط، بدون أي نص خارجي."""
 
 
 def _title_from_content(content: str, fallback: str) -> str:
-    """استخراج العنوان من أول عنوان HTML في المحتوى (نداء واحد فقط للـ AI)"""
-    m = re.search(r"<h1[^>]*>(.*?)</h1>", content or "", re.DOTALL | re.IGNORECASE)
-    if not m:
-        m = re.search(r"<h2[^>]*>(.*?)</h2>", content or "", re.DOTALL | re.IGNORECASE)
+    """استخراج العنوان من المحتوى: <h1> أولاً، ثم أول <h2> غير عام (ليس «المقدمة»)"""
+    content = content or ""
+    m = re.search(r"<h1[^>]*>(.*?)</h1>", content, re.DOTALL | re.IGNORECASE)
     if m:
         t = re.sub(r"<[^>]+>", "", m.group(1)).strip()
         if t:
+            return _extract_title(t)
+    for m in re.finditer(r"<h2[^>]*>(.*?)</h2>", content, re.DOTALL | re.IGNORECASE):
+        t = re.sub(r"<[^>]+>", "", m.group(1)).strip()
+        if t and t not in _GENERIC_TITLES and len(t) > 3:
             return _extract_title(t)
     return fallback
 
@@ -254,7 +325,7 @@ def generate_guide_full(spec: str, subject: str):
     يُرجع (العنوان, المحتوى HTML الكامل)
     """
     prompt = _GUIDE_METHODOLOGY.format(spec=spec, subject=subject)
-    content = _call_llm(prompt, temperature=0.7, max_tokens=8000)
+    content = _clean_llm_html(_call_llm(prompt, temperature=0.7, max_tokens=8000))
     title = _title_from_content(content, f"دليل المتربص في {subject} — {spec}")
     return title, content
 
@@ -276,9 +347,10 @@ def generate_lesson_simple(spec: str, subject: str):
 <h3>خلاصة</h3>
 <p>ملخص النقاط</p>
 
-HTML فقط، لا Markdown.""",
-        temperature=0.7, max_tokens=2000
+HTML فقط، لا Markdown. ابدأ مباشرة بـ <h3>الأهداف</h3> ولا تكتب أسوار ``` ولا أي كلام قبل المحتوى أو بعده.""",
+        temperature=0.7, max_tokens=2500
     )
+    content = _clean_llm_html(content)
     title = _title_from_content(content, f"درس {subject} — {spec}")
     return title, content
 
