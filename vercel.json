@@ -1,7 +1,14 @@
 {
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
-  "build": {
-    "command": "pip install -r requirements.txt"
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "app/**",
+      "maxDuration": 60,
+      "memory": 1024
+    }
   },
-  "installCommand": "pip install -r requirements.txt"
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/api/index" }
+  ]
 }

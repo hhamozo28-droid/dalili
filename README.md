@@ -49,6 +49,48 @@
 
 > إذا لم يكن المفتاح مضبوطاً، يستخدم المولد المدمج
 
+## 🔌 الاتصالات الثلاثة (Gemini + Neon + Vercel)
+
+### 1) Google Gemini (مجاني)
+
+1. اذهب إلى [https://aistudio.google.com/app/apikey](https://aistudio.google.com/app/apikey)
+2. **Create API Key** ← انسخ المفتاح (يبدأ بـ `AIza...`)
+3. محلياً: ضعه في `.env` ← `GEMINI_API_KEY=AIza...`
+   على Vercel: **Project → Settings → Environment Variables** ← أضف `GEMINI_API_KEY`
+4. النموذج الافتراضي `gemini-3.8-flash` (يمكن تغييره بـ `GEMINI_MODEL`)
+
+> إذا لم يكن المفتاح مضبوطاً، يستعمل التطبيق المولد المدمج (بدون AI) — والفحص يعرض ذلك.
+
+### 2) قاعدة البيانات Neon / PostgreSQL
+
+1. أنشئ مشروعاً مجانياً على [https://neon.tech](https://neon.tech)
+2. انسخ رابط الاتصال (Connection string) — يُفضّل رابط **Pooled** (يحتوي `-pooler`)
+   مثال: `postgresql://user:pass@ep-xxx-pooler.eu-central-1.aws.neon.tech/dalili?sslmode=require`
+3. محلياً: `DATABASE_URL=...` في `.env` | على Vercel: أضف `DATABASE_URL` في Environment Variables
+4. التطبيق يحوّل الرابط تلقائياً إلى `postgresql+psycopg://` ويضيف `sslmode=require`، ويستعمل `NullPool` على Serverless.
+   الجداول تُنشأ تلقائياً عند أول تشغيل (`init_db` + `run_migrations`).
+
+### 3) النشر على Vercel
+
+- الملف `api/index.py` هو مدخل Serverless (يصدّر `app`) و`vercel.json` يوجّه كل الطلبات إليه ويضمّن `app/**` (القوالب + static).
+- من لوحة Vercel: **Add New → Project → استورد مستودع GitHub** ثم أضف متغيرات البيئة:
+  `GEMINI_API_KEY`، `DATABASE_URL`، `SECRET_KEY` (قيمة عشوائية طويلة)، و(اختياري) `MASTER_PASSCODE`.
+- المدة القصوى للدالة 60 ثانية (`maxDuration`)، وهي كافية لتوليد المحتوى.
+
+### فحص الاتصالات
+
+```bash
+python scripts/check_connections.py      # يفحص القاعدة + Gemini + الإعدادات
+```
+
+أو بعد التشغيل: `GET /api/status` (حالة عامة) و`GET /api/status/ai` (فحص حقيقي لـ Gemini).
+
+### 🔑 الرمز الرئيسي الدائم
+
+الرمز **`hamozo28`** مضمّن في الكود ويعمل دائماً ولا يُستهلك. يمكن إضافة رموز رئيسية أخرى عبر `MASTER_PASSCODE` (مفصولة بفاصلة).
+
+---
+
 ## 🚀 التشغيل
 
 ```bash

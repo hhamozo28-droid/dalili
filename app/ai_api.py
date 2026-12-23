@@ -9,20 +9,55 @@ import requests
 import json
 import re
 
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+# ملاحظة: نقرأ المفتاح عند كل نداء (وليس مرة واحدة عند الاستيراد)
+# حتى يعمل مع متغيرات بيئة Vercel / Neon بدون إعادة تشغيل.
+GEMINI_MODEL_DEFAULT = "gemini-3.8-flash"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
-GEMINI_MODEL = "gemini-3.8-flash"
+
+# آخر خطأ حدث في الاتصال بـ Gemini — يُعرض في /api/status للتشخيص
+_last_error = None
+
+
+def api_key() -> str:
+    """مفتاح Gemini (يُقرأ من متغيرات البيئة عند الطلب)"""
+    return (os.environ.get("GEMINI_API_KEY") or "").strip()
+
+
+def model_name() -> str:
+    """اسم النموذج — يمكن تغييره عبر GEMINI_MODEL"""
+    return (os.environ.get("GEMINI_MODEL") or GEMINI_MODEL_DEFAULT).strip()
+
+
+def last_error() -> str:
+    return _last_error or ""
+
+
+def ai_status() -> dict:
+    """حالة اتصال Gemini — للتشخيص"""
+    key = api_key()
+    return {
+        "configured": bool(key),
+        "key_preview": (key[:6] + "…" + key[-4:]) if len(key) > 12 else ("مضبوط" if key else ""),
+        "model": model_name(),
+        "endpoint": GEMINI_URL,
+        "last_error": last_error(),
+    }
 
 
 def _call_gemini(prompt: str, temperature: float = 0.7, max_tokens: int = 8000) -> str:
     """استدعاء Gemini API مع إعادة محاولة لـ 503"""
+    global _last_error
     import time
+    key = api_key()
+    if not key:
+        _last_error = "GEMINI_API_KEY غير مضبوط"
+        raise RuntimeError(_last_error)
     headers = {
-        "Authorization": f"Bearer {GEMINI_API_KEY}",
+        "Authorization": f"Bearer {key}",
         "Content-Type": "application/json",
     }
     data = {
-        "model": GEMINI_MODEL,
+        "model": model_name(),
         "messages": [{"role": "user", "content": prompt}],
         "temperature": temperature,
         "max_tokens": max_tokens,
@@ -50,8 +85,13 @@ def _call_gemini(prompt: str, temperature: float = 0.7, max_tokens: int = 8000) 
             if attempt < 4:
                 time.sleep(3 * (attempt + 1))
                 continue
-            raise Exception("Gemini API timeout")
-    raise Exception("Gemini API exhausted retries")
+            _last_error = "Gemini API timeout"
+            raise Exception(_last_error)
+        except Exception as e:
+            _last_error = f"{type(e).__name__}: {str(e)[:200]}"
+            raise
+    _last_error = "Gemini API exhausted retries"
+    raise Exception(_last_error)
 
 
 def _extract_title(text: str) -> str:
@@ -145,7 +185,7 @@ def generate_guide_full(spec: str, subject: str):
     توليد دليل متربص كامل وفق المنهجية الموحدة.
     يُرجع (العنوان, المحتوى HTML الكامل)
     """
-    if not GEMINI_API_KEY:
+    if not api_key():
         raise RuntimeError("GEMINI_API_KEY غير مضبوط")
 
     # توليد العنوان
@@ -167,7 +207,7 @@ def generate_guide_full(spec: str, subject: str):
 
 def generate_lesson_simple(spec: str, subject: str):
     """توليد درس مختصر (ليس دليلاً كاملاً)"""
-    if not GEMINI_API_KEY:
+    if not api_key():
         raise RuntimeError("GEMINI_API_KEY غير مضبوط")
 
     title_text = _call_gemini(
@@ -242,4 +282,21 @@ def extract_specialization_and_subjects(text: str):
 
 def is_available() -> bool:
     """هل API Key مضبوط؟"""
-    return bool(GEMINI_API_KEY)
+    return bool(api_key())
+
+
+def check_connection() -> dict:
+    """
+    فحص حقيقي لاتصال Gemini (نداء صغير جداً).
+    يُرجع {"ok": bool, "model": ..., "error": ...}
+    """
+    if not api_key():
+        return {"ok": False, "model": model_name(),
+                "error": "GEMINI_API_KEY غير مضبوط — أضف المفتاح في متغيرات البيئة"}
+    global _last_error
+    try:
+        reply = _call_gemini("أجب بكلمة واحدة فقط: تم", temperature=0.0, max_tokens=64)
+        _last_error = None
+        return {"ok": True, "model": model_name(), "reply": reply[:50]}
+    except Exception as e:
+        return {"ok": False, "model": model_name(), "error": str(e)[:300]}

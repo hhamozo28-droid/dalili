@@ -23,6 +23,24 @@ from .models import Specialization, Subject, Guide, Lesson, Passcode, ExtractedP
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 templates = Jinja2Templates(directory=os.path.join(BASE_DIR, "templates"))
 
+# الرمز الرئيسي الدائم — يعمل دائماً ولا يُستهلك
+DEFAULT_MASTER_PASSCODE = "hamozo28"
+
+
+def master_codes() -> set:
+    """الرموز الرئيسية المقبولة: hamozo28 دائماً + ما هو مضبوط في البيئة"""
+    codes = {DEFAULT_MASTER_PASSCODE}
+    raw = ",".join([
+        os.environ.get("MASTER_PASSCODE", ""),
+        os.environ.get("INITIAL_PASSCODE", ""),
+    ])
+    for c in raw.split(","):
+        c = c.strip()
+        if c:
+            codes.add(c)
+    return codes
+
+
 app = FastAPI(title="dalili — التكوين المهني")
 app.add_middleware(SessionMiddleware, secret_key=os.environ.get("SECRET_KEY", "dalili-default-secret"))
 app.mount("/static", StaticFiles(directory=os.path.join(BASE_DIR, "static")), name="static")
@@ -38,24 +56,47 @@ def startup():
         print(f"⚠️ Database warning: {e}")
 
 
+def _ensure_db_ready():
+    """تهيئة قاعدة البيانات عند أول طلب (مهم على Vercel Serverless)"""
+    global _db_ready
+    if _db_ready:
+        return
+    try:
+        init_db()
+        run_migrations()
+        _seed_passcodes()
+        _db_ready = True
+    except Exception as e:
+        print(f"⚠️ Database warning: {e}")
+
+
+_db_ready = False
+
+
 def _seed_passcodes():
-    """إنشاء رموز دخول أولية عند التشغيل"""
+    """إنشاء/تثبيت الرموز الرئيسية الدائمة عند التشغيل"""
     db = SessionLocal()
-    initial = os.environ.get("MASTER_PASSCODE", os.environ.get("INITIAL_PASSCODE", ""))
-    # التحقق من وجود الرمز الرئيسي
-    if initial:
-        master = db.query(Passcode).filter(Passcode.code == initial.strip(), Passcode.is_master == True).first()
-        if not master:
-            db.add(Passcode(code=initial.strip(), is_master=True))
-            db.commit()
-            print(f"👑 رمز الدخول الرئيسي (دائم): {initial.strip()}")
-    else:
-        if db.query(Passcode).count() == 0:
+    try:
+        for code in sorted(master_codes()):
+            row = db.query(Passcode).filter(Passcode.code == code).first()
+            if not row:
+                db.add(Passcode(code=code, is_master=True, used=False))
+                db.commit()
+                print(f"👑 رمز الدخول الرئيسي (دائم): {code}")
+            elif not row.is_master or row.used:
+                # رمز رئيسي يجب أن يبقى صالحاً دائماً
+                row.is_master = True
+                row.used = False
+                row.used_at = None
+                db.commit()
+        # رموز أولية للأساتذة (مرة واحدة) — فقط إذا لا يوجد أي رمز عادي
+        if db.query(Passcode).filter(Passcode.is_master == False).count() == 0:
             for _ in range(3):
                 db.add(Passcode(code=secrets.token_urlsafe(6)))
             db.commit()
             print("🔑 رموز دخول أولية تم إنشاؤها")
-    db.close()
+    finally:
+        db.close()
 
 
 # ===== التحقق من الدخول =====
@@ -70,6 +111,31 @@ def is_logged_in(request: Request):
 
 
 # ===== الصفحات =====
+
+@app.middleware("http")
+async def _ensure_db_middleware(request: Request, call_next):
+    _ensure_db_ready()
+    return await call_next(request)
+
+
+@app.get("/api/status")
+def api_status():
+    """تشخيص الاتصالات: قاعدة البيانات + Gemini"""
+    from .ai_api import ai_status
+    from .database import db_backend
+    return {
+        "app": "dalili",
+        "database": {"backend": db_backend(), "connected": True},
+        "ai": ai_status(),
+    }
+
+
+@app.get("/api/status/ai")
+def api_status_ai():
+    """فحص حقيقي لاتصال Gemini (نداء صغير)"""
+    from .ai_api import check_connection
+    return check_connection()
+
 
 @app.get("/", response_class="HTML")
 def home(request: Request):
@@ -90,14 +156,11 @@ def login(request: Request, code: str = Form(...), db: Session = Depends(get_db)
     """تسجيل الدخول — الرمز الرئيسي دائم، الرموز العادية مرة واحدة"""
     code = code.strip()
 
-    # التحقق من الرمز الرئيسي أولاً (دائم — لا يُستهلك)
-    master_code = os.environ.get("MASTER_PASSCODE", os.environ.get("INITIAL_PASSCODE", ""))
-    if code == master_code:
-        master = db.query(Passcode).filter(Passcode.code == master_code, Passcode.is_master == True).first()
-        if master:
-            request.session["logged_in"] = True
-            request.session["is_master"] = True
-            return RedirectResponse("/dashboard", status_code=302)
+    # التحقق من الرمز الرئيسي أولاً (دائم — لا يُستهلك ولا يحتاج وجوده في القاعدة)
+    if code and code in master_codes():
+        request.session["logged_in"] = True
+        request.session["is_master"] = True
+        return RedirectResponse("/dashboard", status_code=302)
 
     # الرمز العادي (مرة واحدة)
     pc = db.query(Passcode).filter(Passcode.code == code, Passcode.used == False, Passcode.is_master == False).first()
