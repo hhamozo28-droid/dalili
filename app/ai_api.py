@@ -32,15 +32,42 @@ def last_error() -> str:
     return _last_error or ""
 
 
+def provider_chain() -> list:
+    """ترتيب مزوّدي الذكاء الاصطناعي المتاحين: gemini → free → builtin"""
+    from . import ai_free
+    pref = (os.environ.get("AI_PROVIDER") or "auto").strip().lower()
+    chain = []
+    if pref in ("auto", "gemini") and api_key():
+        chain.append("gemini")
+    if pref in ("auto", "free", "gemini") and ai_free.enabled():
+        chain.append("free")
+    chain.append("builtin")
+    return chain
+
+
+def active_provider() -> str:
+    return provider_chain()[0]
+
+
 def ai_status() -> dict:
-    """حالة اتصال Gemini — للتشخيص"""
+    """حالة مزوّدي الذكاء الاصطناعي — للتشخيص"""
+    from . import ai_free
     key = api_key()
+    free_st = ai_free.status()
     return {
-        "configured": bool(key),
-        "key_preview": (key[:6] + "…" + key[-4:]) if len(key) > 12 else ("مضبوط" if key else ""),
-        "model": model_name(),
-        "endpoint": GEMINI_URL,
-        "last_error": last_error(),
+        # configured = يوجد مزوّد AI حقيقي (Gemini أو الأداة المجانية)
+        "configured": active_provider() != "builtin",
+        "provider": active_provider(),
+        "chain": provider_chain(),
+        "gemini": {
+            "configured": bool(key),
+            "key_preview": (key[:6] + "…" + key[-4:]) if len(key) > 12 else ("مضبوط" if key else ""),
+            "model": model_name(),
+            "endpoint": GEMINI_URL,
+            "last_error": last_error(),
+        },
+        "free": free_st,
+        "model": model_name() if api_key() else free_st.get("model", ""),
     }
 
 
@@ -92,6 +119,34 @@ def _call_gemini(prompt: str, temperature: float = 0.7, max_tokens: int = 8000) 
             raise
     _last_error = "Gemini API exhausted retries"
     raise Exception(_last_error)
+
+
+def _call_llm(prompt: str, temperature: float = 0.7, max_tokens: int = 8000) -> str:
+    """
+    نداء موحّد لمزوّد الذكاء الاصطناعي:
+      1) Google Gemini إذا كان GEMINI_API_KEY مضبوطاً
+      2) الأداة المجانية عبر الرابط (بدون مفتاح) — Pollinations
+    """
+    global _last_error
+    from . import ai_free
+    pref = (os.environ.get("AI_PROVIDER") or "auto").strip().lower()
+
+    if pref in ("auto", "gemini") and api_key():
+        try:
+            return _call_gemini(prompt, temperature, max_tokens)
+        except Exception as e:
+            _last_error = f"gemini: {str(e)[:200]}"
+            if pref == "gemini" or not ai_free.enabled():
+                raise
+
+    if pref in ("auto", "free", "gemini") and ai_free.enabled():
+        try:
+            return ai_free.call(prompt, temperature, max_tokens)
+        except Exception as e:
+            _last_error = f"free: {str(e)[:200]}"
+            raise
+
+    raise RuntimeError("لا يوجد مزوّد ذكاء اصطناعي متاح (لا مفتاح Gemini ولا أداة مجانية)")
 
 
 def _extract_title(text: str) -> str:
@@ -180,44 +235,35 @@ _GUIDE_METHODOLOGY = """أنت أستاذ متخصص في التكوين الم�
 أرجع محتوى HTML الكامل للدليل فقط، بدون أي نص خارجي."""
 
 
+def _title_from_content(content: str, fallback: str) -> str:
+    """استخراج العنوان من أول عنوان HTML في المحتوى (نداء واحد فقط للـ AI)"""
+    m = re.search(r"<h1[^>]*>(.*?)</h1>", content or "", re.DOTALL | re.IGNORECASE)
+    if not m:
+        m = re.search(r"<h2[^>]*>(.*?)</h2>", content or "", re.DOTALL | re.IGNORECASE)
+    if m:
+        t = re.sub(r"<[^>]+>", "", m.group(1)).strip()
+        if t:
+            return _extract_title(t)
+    return fallback
+
+
 def generate_guide_full(spec: str, subject: str):
     """
     توليد دليل متربص كامل وفق المنهجية الموحدة.
+    نداء واحد فقط (مهم لحدّ الأداة المجانية: ردّ كل 45 ثانية).
     يُرجع (العنوان, المحتوى HTML الكامل)
     """
-    if not api_key():
-        raise RuntimeError("GEMINI_API_KEY غير مضبوط")
-
-    # توليد العنوان
-    title_text = _call_gemini(
-        f'اختر عنواناً لدليل متربص حول "{subject}" ضمن تخصص "{spec}" في التكوين المهني. '
-        'بين 5 و12 كلمة، عربي واضح. أرجع العنوان فقط.',
-        temperature=0.5
-    )
-    title = _extract_title(title_text)
-
-    # توليد المحتوى الكامل
     prompt = _GUIDE_METHODOLOGY.format(spec=spec, subject=subject)
-    content = _call_gemini(prompt, temperature=0.7, max_tokens=8000)
-
+    content = _call_llm(prompt, temperature=0.7, max_tokens=8000)
+    title = _title_from_content(content, f"دليل المتربص في {subject} — {spec}")
     return title, content
 
 
 # ===== توليد الدرس (مختصر — بدون المنهجية الموحدة) =====
 
 def generate_lesson_simple(spec: str, subject: str):
-    """توليد درس مختصر (ليس دليلاً كاملاً)"""
-    if not api_key():
-        raise RuntimeError("GEMINI_API_KEY غير مضبوط")
-
-    title_text = _call_gemini(
-        f'اختر عنواناً لدرس تكوين مهني حول "{subject}" ضمن تخصص "{spec}". '
-        'بين 5 و12 كلمة، عربي واضح. أرجع العنوان فقط.',
-        temperature=0.5
-    )
-    title = _extract_title(title_text)
-
-    content = _call_gemini(
+    """توليد درس مختصر (نداء واحد فقط) — ليس دليلاً كاملاً"""
+    content = _call_llm(
         f"""أنت أستاذ في التكوين المهني. أنتِج درساً تعليمياً مختصراً حول "{subject}" ضمن تخصص "{spec}".
 
 الهيكل:
@@ -233,7 +279,7 @@ def generate_lesson_simple(spec: str, subject: str):
 HTML فقط، لا Markdown.""",
         temperature=0.7, max_tokens=2000
     )
-
+    title = _title_from_content(content, f"درس {subject} — {spec}")
     return title, content
 
 
@@ -269,7 +315,7 @@ def extract_specialization_and_subjects(text: str):
 نص البرنامج:
 {text[:8000]}"""
 
-    result = _call_gemini(prompt, temperature=0.3)
+    result = _call_llm(prompt, temperature=0.3)
     json_match = re.search(r'\{.*\}', result, re.DOTALL)
     if json_match:
         try:
@@ -281,22 +327,27 @@ def extract_specialization_and_subjects(text: str):
 
 
 def is_available() -> bool:
-    """هل API Key مضبوط؟"""
-    return bool(api_key())
+    """هل يوجد مزوّد AI حقيقي (Gemini أو الأداة المجانية)؟"""
+    return active_provider() != "builtin"
 
 
 def check_connection() -> dict:
-    """
-    فحص حقيقي لاتصال Gemini (نداء صغير جداً).
-    يُرجع {"ok": bool, "model": ..., "error": ...}
-    """
-    if not api_key():
-        return {"ok": False, "model": model_name(),
-                "error": "GEMINI_API_KEY غير مضبوط — أضف المفتاح في متغيرات البيئة"}
-    global _last_error
-    try:
-        reply = _call_gemini("أجب بكلمة واحدة فقط: تم", temperature=0.0, max_tokens=64)
-        _last_error = None
-        return {"ok": True, "model": model_name(), "reply": reply[:50]}
-    except Exception as e:
-        return {"ok": False, "model": model_name(), "error": str(e)[:300]}
+    """فحص حقيقي لأول مزوّد متاح (Gemini إن وُجد مفتاح، وإلا الأداة المجانية)"""
+    from . import ai_free
+    if api_key():
+        try:
+            reply = _call_gemini("أجب بكلمة واحدة فقط: تم", temperature=0.0, max_tokens=64)
+            return {"ok": True, "provider": "gemini", "model": model_name(), "reply": reply[:50]}
+        except Exception as e:
+            gem_err = str(e)[:200]
+            if not ai_free.enabled():
+                return {"ok": False, "provider": "gemini", "model": model_name(), "error": gem_err}
+            res = ai_free.check()
+            res["gemini_error"] = gem_err
+            return res
+    if ai_free.enabled():
+        res = ai_free.check()
+        res["provider"] = "free"
+        return res
+    return {"ok": False, "provider": "builtin",
+            "error": "لا مفتاح Gemini ولا أداة مجانية — سيُستعمل المولد المدمج فقط"}

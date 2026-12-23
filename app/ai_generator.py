@@ -11,34 +11,42 @@ import random
 from typing import Tuple
 
 
-def _try_gemini(spec: str, subject: str, kind: str):
-    """محاولة استخدام Gemini API الخارجي"""
+def _try_ai(spec: str, subject: str, kind: str):
+    """
+    محاولة التوليد بالذكاء الاصطناعي الخارجي:
+      1) Gemini إن وُجد مفتاح
+      2) الأداة المجانية عبر الرابط (بدون مفتاح) — Pollinations
+    يُرجع (title, content, provider) أو None عند الفشل.
+    """
     try:
-        from .ai_api import generate_guide_full, generate_lesson_simple, is_available
+        from .ai_api import generate_guide_full, generate_lesson_simple, is_available, active_provider
         if is_available():
+            provider = active_provider()   # gemini | free
             if kind == "guide":
-                return generate_guide_full(spec, subject)
+                title, content = generate_guide_full(spec, subject)
             else:
-                return generate_lesson_simple(spec, subject)
+                title, content = generate_lesson_simple(spec, subject)
+            if title and content:
+                return title, content, provider
     except Exception:
         pass
     return None
 
 
 def generate_guide_ex(spec: str, subject: str) -> Tuple[str, str, str]:
-    """توليد دليل المتربص — يُرجع (العنوان، المحتوى، المصدر: gemini|builtin)"""
-    result = _try_gemini(spec, subject, "guide")
+    """توليد دليل المتربص — يُرجع (العنوان، المحتوى، المصدر: gemini|free|builtin)"""
+    result = _try_ai(spec, subject, "guide")
     if result:
-        return result[0], result[1], "gemini"
+        return result[0], result[1], result[2]
     title, content = _generate_builtin_guide(spec, subject)
     return title, content, "builtin"
 
 
 def generate_lesson_ex(spec: str, subject: str) -> Tuple[str, str, str]:
-    """توليد درس التكوين المهني — يُرجع (العنوان، المحتوى، المصدر: gemini|builtin)"""
-    result = _try_gemini(spec, subject, "lesson")
+    """توليد درس التكوين المهني — يُرجع (العنوان، المحتوى، المصدر: gemini|free|builtin)"""
+    result = _try_ai(spec, subject, "lesson")
     if result:
-        return result[0], result[1], "gemini"
+        return result[0], result[1], result[2]
     title, content = _generate_builtin_lesson(spec, subject)
     return title, content, "builtin"
 

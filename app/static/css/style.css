@@ -725,3 +725,5 @@ body {
 
 /* مؤشر أثناء التوليد */
 .btn.loading { opacity: .75; pointer-events: none; }
+
+.badge-free { background: #ccfbf1; color: #0f766e; border: 1px solid #99f6e4; }

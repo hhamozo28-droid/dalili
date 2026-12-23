@@ -12,7 +12,7 @@
 <article class="content">
     <header class="content-head">
         <span class="content-tag">📘 دليل المتربص</span>
-        {% if guide.generator == "gemini" %}<span class="badge badge-ai">🤖 Gemini</span>{% elif guide.generator %}<span class="badge badge-builtin">⚙️ المولد المدمج</span>{% endif %}
+        {% if guide.generator == "gemini" %}<span class="badge badge-ai">🤖 Gemini</span>{% elif guide.generator == "free" %}<span class="badge badge-free">🆓 ذكاء اصطناعي مجاني</span>{% elif guide.generator %}<span class="badge badge-builtin">⚙️ المولد المدمج</span>{% endif %}
         <h1 class="content-title">{{ guide.title }}</h1>
         <p class="card-meta">{{ guide.subject.name }} · {{ guide.subject.specialization.name }}</p>
     </header>

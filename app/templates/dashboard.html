@@ -35,8 +35,11 @@
 {% if request.query_params.get("ok") == "generated" %}
 <div class="alert success">
     ✅ تم توليد {% if request.query_params.get("type") == "guide" %}دليل المتربص{% else %}درس{% endif %} جديد: «{{ request.query_params.get("title") }}»
-    {% if request.query_params.get("src") == "gemini" %}
+    {% set __src = request.query_params.get("src") %}
+    {% if __src == "gemini" %}
     <span class="badge badge-ai">🤖 Gemini</span>
+    {% elif __src == "free" %}
+    <span class="badge badge-free">🆓 ذكاء اصطناعي مجاني (بدون مفتاح)</span>
     {% else %}
     <span class="badge badge-builtin">⚙️ المولد المدمج</span>
     {% endif %}
@@ -140,7 +143,7 @@
                 <div class="card-body">
                     <h3 class="card-title">{{ guide.title }}</h3>
                     <p class="card-meta">{{ guide.subject.name }} · {{ guide.subject.specialization.name }}</p>
-                    {% if guide.generator == "gemini" %}<span class="badge badge-ai">🤖 Gemini</span>{% elif guide.generator %}<span class="badge badge-builtin">⚙️ المولد المدمج</span>{% endif %}
+                    {% if guide.generator == "gemini" %}<span class="badge badge-ai">🤖 Gemini</span>{% elif guide.generator == "free" %}<span class="badge badge-free">🆓 ذكاء اصطناعي مجاني</span>{% elif guide.generator %}<span class="badge badge-builtin">⚙️ المولد المدمج</span>{% endif %}
                 </div>
                 <span class="list-arrow">→</span>
             </a>
@@ -168,7 +171,7 @@
                 <div class="card-body">
                     <h3 class="card-title">{{ lesson.title }}</h3>
                     <p class="card-meta">{{ lesson.subject.name }} · {{ lesson.subject.specialization.name }}</p>
-                    {% if lesson.generator == "gemini" %}<span class="badge badge-ai">🤖 Gemini</span>{% elif lesson.generator %}<span class="badge badge-builtin">⚙️ المولد المدمج</span>{% endif %}
+                    {% if lesson.generator == "gemini" %}<span class="badge badge-ai">🤖 Gemini</span>{% elif lesson.generator == "free" %}<span class="badge badge-free">🆓 ذكاء اصطناعي مجاني</span>{% elif lesson.generator %}<span class="badge badge-builtin">⚙️ المولد المدمج</span>{% endif %}
                 </div>
                 <span class="list-arrow">→</span>
             </a>

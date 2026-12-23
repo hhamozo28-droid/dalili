@@ -41,20 +41,25 @@ def check_db():
         return False
 
 
-def check_gemini():
-    print("\n— 2) Google Gemini —")
+def check_ai():
+    print("\n— 2) الذكاء الاصطناعي (Gemini أو أداة مجانية بدون مفتاح) —")
     try:
         from app.ai_api import api_key, ai_status, check_connection
+        from app import ai_free
         st = ai_status()
-        if not api_key():
-            print(f"{NO} GEMINI_API_KEY غير مضبوط — التطبيق سيستعمل المولد المدمج (بدون AI)")
-            return False
-        print(f"   المفتاح: {st['key_preview']} | النموذج: {st['model']}")
+        print(f"   المزوّد النشط: {st['provider']} | السلسلة: {' → '.join(st['chain'])}")
+        if api_key():
+            print(f"   Gemini: المفتاح {st['gemini']['key_preview']} | {st['gemini']['model']}")
+        else:
+            print("   Gemini: لا مفتاح (اختياري)")
+        for pr in ai_free.providers():
+            print(f"   أداة مجانية: {pr['name']} — {pr['url']} ({pr['models'][0]})")
         res = check_connection()
         if res.get("ok"):
-            print(f"{OK} Gemini متصل — الرد: {res.get('reply', '')!r}")
+            print(f"{OK} AI متصل عبر «{res.get('provider')}» — الرد: {res.get('reply', '')!r}")
             return True
-        print(f"{NO} فشل: {res.get('error')}")
+        print(f"{NO} لا يوجد مزوّد AI يعمل الآن: {str(res.get('error'))[:200]}")
+        print("   → التطبيق سيستعمل المولد المدمج تلقائياً (كل شيء يعمل بدون AI)")
         return False
     except Exception as e:
         print(f"{NO} استثناء: {type(e).__name__}: {str(e)[:300]}")
@@ -78,7 +83,7 @@ if __name__ == "__main__":
     print("=" * 60)
     print("فحص اتصالات dalili")
     print("=" * 60)
-    results = [check_db(), check_gemini(), check_config()]
+    results = [check_db(), check_ai(), check_config()]
     print("\n" + "=" * 60)
     print("النتيجة:", f"{sum(results)}/{len(results)} اتصالات جاهزة")
     sys.exit(0 if all(results) else 1)

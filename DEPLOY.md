@@ -9,9 +9,18 @@
 | الاسم | القيمة | ملاحظات |
 | --- | --- | --- |
 | `DATABASE_URL` | رابط **Neon Pooled** (يحتوي `-pooler`) | من لوحة Neon → Connection string → Pooled |
-| `GEMINI_API_KEY` | مفتاحك المجاني من [aistudio.google.com](https://aistudio.google.com/app/apikey) | يبدأ بـ `AIza…` |
+| `GITHUB_TOKEN` | توكن GitHub (اختياري لكن مُستحسن) | يفعّل **GitHub Models** — ذكاء اصطناعي مجاني بدون مفتاح AI |
+| `GEMINI_API_KEY` | مفتاح مجاني من [aistudio.google.com](https://aistudio.google.com/app/apikey) | اختياري تماماً |
 | `SECRET_KEY` | سلسلة عشوائية طويلة | مثال: `python -c "import secrets;print(secrets.token_urlsafe(32))"` |
 | `MASTER_PASSCODE` | اختياري — `hamozo28` يعمل دائماً بدون هذا المتغيّر | يمكن إضافة رموز رئيسية أخرى مفصولة بفاصلة |
+
+### الذكاء الاصطناعي — بدون أي مفتاح إلزامي
+سلسلة المزوّدين تلقائياً: `gemini` (إن وُجد مفتاح) → `github` (إن وُجد `GITHUB_TOKEN`) →
+`pollinations` → `llm7` → ثم **المولد المدمج** (يعمل دائماً حتى بدون إنترنت).
+
+- Pollinations وLLM7 مجانيان بدون مفتاح لكن لهما حدود/أعطال مؤقتة.
+- GitHub Models مجاني بحساب GitHub (حدود سخية) وهو الأكثر استقراراً من دون مفتاح AI.
+- لا حاجة لأي تعديل في الكود: `/api/status` يعرض السلسلة والمزوّد النشط وآخر خطأ.
 
 بعد إضافة المتغيّرات: **Deployments → … → Redeploy** (لأن المتغيّرات تُقرأ عند البناء/التشغيل).
 
