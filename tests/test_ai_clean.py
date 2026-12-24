@@ -37,3 +37,11 @@ def test_title_prefers_h1_then_non_generic_h2():
     # «المقدمة» عنوان عام → نتجاهله ونستعمل البديل
     assert _title_from_content("<h2>المقدمة</h2><p>...</p>", "دليل المتربص في ضبط المحرك") == "دليل المتربص في ضبط المحرك"
     assert _title_from_content("<h2>المقدمة</h2><h2>السلامة المهنية</h2>", "f") == "السلامة المهنية"
+
+
+def test_title_ignores_chapter_headings():
+    # «الفصل الأول» عنوان فصل داخلي وليس عنوان الدليل كله
+    fallback = "دليل المتربص في الدارات المنطقية — الإلكترونيك"
+    assert _title_from_content("<h2>المقدمة</h2><h2>الفصل الأول</h2>", fallback) == fallback
+    assert _title_from_content("<h2>المقدمة</h2><h2>الفصل 2: البوابات</h2>", fallback) == fallback
+    assert _title_from_content("<h2>المقدمة</h2><h2>البوابات المنطقية</h2>", fallback) == "البوابات المنطقية"

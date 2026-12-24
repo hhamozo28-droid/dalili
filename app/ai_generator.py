@@ -8,6 +8,8 @@
 """
 import os
 import random
+import re
+import time
 
 # الحد الأدنى المقبول لطول المحتوى المولَّد بالذكاء الاصطناعي حتى يُعتبر «كاملاً».
 # المزوّدات المجانية تحدّ من عدد الرموز، فقد تعيد مقدمةً مقطوعة؛ في هذه الحالة
@@ -17,6 +19,20 @@ _MIN_AI_HEADINGS = {"guide": 3, "lesson": 2}
 
 # سبب آخر تجاهل لمخرجات الذكاء الاصطناعي (للتشخيص في /api/status)
 _last_ai_skip = ""
+
+# حروف دخيلة (سيريلية/صينية) تدلّ على مخرجات تالفة أو بلغة خاطئة
+_FOREIGN_SCRIPT_RE = re.compile(r"[\u0400-\u04FF\u4e00-\u9fff]")
+
+# أقسام درس التكوين المهني المطلوبة (يجب توفّر 3 منها على الأقل)
+_LESSON_SECTIONS = ("الأهداف", "المفاهيم", "الشرح", "التطبيقات", "تمرين", "الخلاصة", "تقييم")
+
+
+def ai_max_seconds() -> float:
+    """الميزانية الزمنية لمحاولات الذكاء الاصطناعي (تبقى داخل حدّ Vercel 60 ثانية)"""
+    try:
+        return max(5.0, float(os.environ.get("AI_MAX_SECONDS") or 35))
+    except ValueError:
+        return 35.0
 
 
 def ai_min_chars(kind: str) -> int:
@@ -30,12 +46,31 @@ def ai_min_chars(kind: str) -> int:
 
 
 def looks_complete(kind: str, content: str) -> bool:
-    """هل المحتوى المولَّد كامل (طويل بما يكفي + بنية عناوين) أم مقطوع؟"""
-    text = (content or "").strip().lower()
+    """
+    هل المحتوى المولَّد كامل أم مقطوع/تالف؟
+
+    الفحوص: الطول + بنية العناوين + خلوّه من حروف دخيلة + (للدليل) وجود
+    أوراق التدريب والحالات التطبيقية والبطاقات المهارية، و(للدرس) توفّر
+    الأقسام الأساسية. المحتوى الذي يفشل هنا لا يُخزَّن للأستاذ.
+    """
+    raw = (content or "").strip()
+    text = raw.lower()
     if len(text) < ai_min_chars(kind):
         return False
+    if _FOREIGN_SCRIPT_RE.search(raw):
+        return False
     headings = text.count("<h2") + text.count("<h3")
-    return headings >= _MIN_AI_HEADINGS.get(kind, 2)
+    if headings < _MIN_AI_HEADINGS.get(kind, 2):
+        return False
+    if kind == "guide":
+        if text.count("<h2") < 5:
+            return False
+        worksheets = text.count("ورقة تدريب") + text.count('class="worksheet"')
+        cases = text.count("حالة تطبيقية") + text.count('class="case"')
+        skills = text.count("بطاقة مهارية") + text.count('class="skill-card"')
+        return worksheets >= 4 and cases >= 2 and skills >= 1
+    sections = sum(1 for name in _LESSON_SECTIONS if name in raw)
+    return sections >= 3
 
 
 def last_ai_skip() -> str:
@@ -51,19 +86,28 @@ def _try_ai(spec: str, subject: str, kind: str):
     يُرجع (title, content, provider) أو None عند الفشل أو إذا كان المحتوى ناقصاً.
     """
     global _last_ai_skip
+    started = time.time()
     try:
         from .ai_api import active_provider, generate_guide_full, generate_lesson_simple, is_available
         if is_available():
             provider = active_provider()   # gemini | free
-            if kind == "guide":
-                title, content = generate_guide_full(spec, subject)
-            else:
-                title, content = generate_lesson_simple(spec, subject)
-            if title and content and looks_complete(kind, content):
-                _last_ai_skip = ""
-                return title, content, provider
-            if content:
-                _last_ai_skip = f"محتوى {provider} ناقص/مقطوع ({len(content)} حرفاً) — تم استعمال المولد المدمج"
+            # محاولتان كحدّ أقصى: إن جاء الردّ ناقصاً/مقطوعاً نعيد المحاولة مرّة
+            # ما دامت الميزانية الزمنية تسمح (حتى لا نتجاوز حدّ Vercel)
+            for _attempt in range(2):
+                if kind == "guide":
+                    title, content = generate_guide_full(spec, subject)
+                else:
+                    title, content = generate_lesson_simple(spec, subject)
+                if title and content and looks_complete(kind, content):
+                    _last_ai_skip = ""
+                    return title, content, provider
+                if content:
+                    _last_ai_skip = (
+                        f"محتوى {provider} ناقص/مقطوع ({len(content)} حرفاً) — "
+                        "تم استعمال المولد المدمج"
+                    )
+                if time.time() - started >= ai_max_seconds():
+                    break
     except Exception as e:
         _last_ai_skip = f"فشل مزوّد الذكاء الاصطناعي: {type(e).__name__}: {str(e)[:120]}"
     return None

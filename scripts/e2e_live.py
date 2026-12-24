@@ -194,6 +194,12 @@ def main() -> int:
     c.check(lesson_src in ("gemini", "free"), "الدرس مُولَّد بالذكاء الاصطناعي (وليس المولد المدمج)", f"src={lesson_src}")
     c.check(lesson_secs >= 2.0, "التوليد حدث لحظياً أثناء الطلب (زمن نداء AI)", f"{lesson_secs}s")
 
+    st2 = _req("GET", f"{base}/api/status").json().get("ai", {})
+    if st2.get("last_fallback"):
+        print(f"{INFO} سبب آخر تراجع إلى المولد المدمج: {st2['last_fallback']}")
+    if st2.get("gemini", {}).get("last_error"):
+        print(f"{INFO} آخر خطأ من Gemini: {st2['gemini']['last_error'][:160]}")
+
     # ── 6) التخزين والعرض في المجلدين المنفصلين ─────────────────────────
     print("\n⑥ التخزين والعرض في لوحة التحكم (مجلدان منفصلان)")
     dash2 = _s(owner, "GET", f"{base}/dashboard")
@@ -218,7 +224,7 @@ def main() -> int:
     vg = _s(owner, "GET", f"{base}/view/guide/{guide_id}")
     h2g, h3g = vg.text.count("<h2"), vg.text.count("<h3")
     text_len_g = _text_height(vg.text)
-    c.check(vg.status_code == 200 and h2g >= 3 and text_len_g > 3000,
+    c.check(vg.status_code == 200 and h2g >= 6 and h3g >= 4 and text_len_g > 3000,
             "صفحة الدليل تُعرض بمحتوى كامل", f"HTTP {vg.status_code} — h2={h2g}, h3={h3g}, نص≈{text_len_g} حرفاً")
     c.check(args.subject in vg.text, "المحتوى مرتبط بالمادة المطلوبة", args.subject)
 
