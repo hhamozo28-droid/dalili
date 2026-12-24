@@ -1,27 +1,35 @@
 name: probe-live
 
+# workflow تشخيصي مؤقت: يفحص الرابط المنشور ويكتب النتيجة في probe-result.txt
 on:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe deployed URL
+      - name: Probe deployed URL and commit result
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set +e
           URL="https://dalili-hamozo28.vercel.app"
-          echo "=== GET /login (headers + first bytes) ==="
-          curl -s -D - -o body.txt -L "$URL/login" | head -12
-          head -c 200 body.txt; echo
-          echo "=== GET /api/status ==="
-          curl -s -L "$URL/api/status" | head -c 500; echo
-          echo "=== GET /api/status/ai ==="
-          curl -s -L "$URL/api/status/ai" | head -c 300; echo
-          echo "=== GET /manifest.webmanifest ==="
-          curl -s -L "$URL/manifest.webmanifest" | head -c 150; echo
-          echo "=== GET /__debug ==="
-          curl -s -L "$URL/__debug" | head -c 800; echo
-          echo "=== GET /api/index/__debug ==="
-          curl -s -L "$URL/api/index/__debug" | head -c 800; echo
+          {
+            echo "=== GET /__debug ==="; curl -s -m 25 -L "$URL/__debug"; echo
+            echo "=== GET /api/index/__debug ==="; curl -s -m 25 -L "$URL/api/index/__debug"; echo
+            echo "=== GET /login (first 200) ==="; curl -s -m 25 -L "$URL/login" | head -c 200; echo
+            echo "=== GET /api/status ==="; curl -s -m 25 -L "$URL/api/status" | head -c 500; echo
+            echo "=== GET /manifest.webmanifest (first 150) ==="; curl -s -m 25 -L "$URL/manifest.webmanifest" | head -c 150; echo
+          } > probe.txt
+          SHA=$(gh api repos/${{ github.repository }}/contents/probe-result.txt --jq .sha 2>/dev/null)
+          if [ -n "$SHA" ]; then
+            gh api -X PUT repos/${{ github.repository }}/contents/probe-result.txt \
+              -f message="probe result" -f content="$(base64 -w0 probe.txt)" -f sha="$SHA" >/dev/null
+          else
+            gh api -X PUT repos/${{ github.repository }}/contents/probe-result.txt \
+              -f message="probe result" -f content="$(base64 -w0 probe.txt)" >/dev/null
+          fi
+          cat probe.txt
