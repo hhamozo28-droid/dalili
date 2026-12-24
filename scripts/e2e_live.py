@@ -161,7 +161,7 @@ def main() -> int:
     # ── 4) توليد الدليل (التخصص + المادة فقط) ───────────────────────────
     print("\n④ توليد «دليل المتربص» — التخصص + المادة فقط")
     t0 = time.time()
-    r = _req("POST", f"{base}/generate",
+    r = _s(owner, "POST", f"{base}/generate",
              data={"kind": "guide", "specialization": args.spec, "subject_name": args.subject},
              allow_redirects=False, timeout=95)
     guide_secs = round(time.time() - t0, 1)
@@ -179,7 +179,7 @@ def main() -> int:
     # ── 5) توليد الدرس ──────────────────────────────────────────────────
     print("\n⑤ توليد «درس التكوين المهني» — التخصص + المادة فقط")
     t0 = time.time()
-    r = _req("POST", f"{base}/generate",
+    r = _s(owner, "POST", f"{base}/generate",
              data={"kind": "lesson", "specialization": args.lesson_spec, "subject_name": args.lesson_subject},
              allow_redirects=False, timeout=95)
     lesson_secs = round(time.time() - t0, 1)
