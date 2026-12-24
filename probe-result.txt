@@ -1,19 +1,34 @@
-=== GET /__debug ===
+=== GET /login ===
 
-=== GET /api/index/__debug ===
-
-=== GET /login (first 200) ===
+HTTP:302 final:https://dalili-hamozo28.vercel.app/login
 
 === GET /api/status ===
 
-=== GET /manifest.webmanifest (first 150) ===
+HTTP:302
+
+=== GET /manifest.webmanifest ===
+
+HTTP:302
+
+=== POST /login code=hamozo28 ===
+HTTP/2 405 
+allow: GET
+cache-control: public, max-age=0, must-revalidate
+content-type: application/json
+date: Thu, 24 Dec 2026 17:27:00 GMT
+server: Vercel
+strict-transport-security: max-age=63072000; includeSubDomains; preload
+x-robots-tag: noindex
+x-vercel-cache: MISS
+x-vercel-id: iad1::iad1::5fmkd-1798133221060-b8f189a8e9db
+content-length: 31
 
 === Vercel deployments (latest 5) ===
+dpl_2syybdtWmK8FULHRZAG1sxQJ3wdh READY production dalili-a64q2rl3c-hamozo28.vercel.app bbcb23f 🔎 probe: إظهار أكواد HTTP
+dpl_tLVkseoNz1kK9sbK1y2jMC6uLQht READY production dalili-qdrm6ejf6-hamozo28.vercel.app bbcb23f 🔎 probe: إظهار أكواد HTTP
+dpl_95wQNNxm7mp8FgqGRskuR9yHLavT READY production dalili-5626bezpy-hamozo28.vercel.app 9f0a87f probe result
 dpl_FVaadK6qhiZxZGoPTfMsfAxWsRHe READY production dalili-4rxfne38a-hamozo28.vercel.app 1863660 🐛 إصلاح Vercel: وسيط إزالة بادئة /api/in
 dpl_AiSi4X8XBZ85LUMoaXK7xRnqLM6j READY production dalili-ga0jw04un-hamozo28.vercel.app 1863660 🐛 إصلاح Vercel: وسيط إزالة بادئة /api/in
-dpl_a2H9sTt9gm5PrmsC1oC386WeYR6q READY production dalili-b3zizmvkt-hamozo28.vercel.app 8357221 probe result
-dpl_FVmqQ3hTTorUhAXWk6BD7ufx9X9t READY production dalili-4l17gg665-hamozo28.vercel.app 788ef4f 🔎 probe: معلومات النشرات
-dpl_7inn4U6Tpw425sUyxxqkgNnV1mEJ READY production dalili-6adty0mfg-hamozo28.vercel.app 788ef4f 🔎 probe: معلومات النشرات
 === Current production deployment files (api/index.py check) ===
-dpl=dpl_FVaadK6qhiZxZGoPTfMsfAxWsRHe
+dpl=dpl_2syybdtWmK8FULHRZAG1sxQJ3wdh
 [{"name":"src","type":"directory","mode":16749,"children":[{"name":".env.example","type":"file","mode":33188,"uid":"1b7a1aaa8fee2c03985cc268632960d65ad2e9ec"},{"name":".github","type":"directory","mode":16749,"children":[{"name":"workflows","type":"directory","mode":16749,"children":[{"name":"build-desktop.yml","type":"file","mode":33188,"uid":"8223ff24b6bd3ccd50d1cb3d0b5a9bfd0727a499"},{"name":"c
