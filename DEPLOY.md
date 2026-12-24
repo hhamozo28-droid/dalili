@@ -25,6 +25,17 @@
 
 بعد إضافة المتغيّرات: **Deployments → … → Redeploy** (لأن المتغيّرات تُقرأ عند البناء/التشغيل).
 
+بديل آلي (يضبط كل المتغيّرات مرّة واحدة من ملف `.env` المحلي):
+
+```
+export VERCEL_TOKEN=...                    # من https://vercel.com/account/tokens
+python scripts/setup_vercel_env.py --dry-run   # معاينة فقط
+python scripts/setup_vercel_env.py             # يضبط DATABASE_URL / SECRET_KEY / MASTER_PASSCODE / OWNER_PASSCODE
+```
+
+> ملاحظة: إذا كان `MASTER_PASSCODE` مضبوطاً فلا تُنشأ أي رموز تلقائية في قاعدة البيانات؛
+> صاحب الرمز الرئيسي (`OWNER_PASSCODE`) وحده يولّد رموز الأساتذة من `/passcode/new`.
+
 ## 2) التحقق بعد النشر
 
 - `https://<مشروعك>.vercel.app/api/status` → يجب أن يظهر:

@@ -103,9 +103,12 @@ def _seed_passcodes():
                 row.used = False
                 row.used_at = None
                 db.commit()
-        # رموز أولية للأساتذة (مرة واحدة) — فقط إذا لا يوجد أي رمز عادي
-        # تُطبع مرّة واحدة في السجلّ حتى يتمكّن المشرف من الدخول عند أول تشغيل
-        if db.query(Passcode).filter(Passcode.is_master == False).count() == 0:  # noqa: E712
+        # رموز أوّلية للأساتذة (مرة واحدة) — تُنشأ فقط إذا لم يكن هناك رمز رئيسي
+        # مضبوط في البيئة (حتى يتمكّن المشرف من الدخول عند أول تشغيل بدون رموز).
+        # عندما يكون MASTER_PASSCODE مضبوطاً فلا تُنشأ أي رموز تلقائياً:
+        # صاحب الرمز الرئيسي وحده يولّد رموز الأساتذة من /passcode/new.
+        masters_configured = bool(master_codes())
+        if not masters_configured and db.query(Passcode).filter(Passcode.is_master == False).count() == 0:  # noqa: E712
             codes = [secrets.token_urlsafe(6) for _ in range(3)]
             for code in codes:
                 db.add(Passcode(code=code))
