@@ -22,7 +22,6 @@ from fastapi import FastAPI, Request  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
 from .core.config import APP_TITLE, STATIC_DIR, master_codes  # noqa: E402,F401 (master_codes يُعاد تصديره)
-from .core.rewrite import RewritePrefixMiddleware  # noqa: E402
 from .database import SessionLocal, run_migrations  # noqa: E402
 from .models import Passcode, init_db  # noqa: E402
 from .routers import api as api_router  # noqa: E402
@@ -52,9 +51,6 @@ def create_app() -> FastAPI:
         secret_key=os.environ.get("SECRET_KEY", "dalili-default-secret"),
     )
     application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-
-    # يُضاف أخيراً ليكون الوسيط الخارجي (outermost): يُصحّح المسار قبل أي شيء آخر
-    application.add_middleware(RewritePrefixMiddleware)
 
     application.include_router(auth_router.router)
     application.include_router(web_router.router)

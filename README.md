@@ -84,7 +84,7 @@
 
 ### 3) النشر على Vercel
 
-- الملف `api/index.py` هو مدخل Serverless (يصدّر `app`) و`vercel.json` يوجّه كل الطلبات إليه ويضمّن `app/**` (القوالب + static).
+- Vercel يدعم FastAPI أصلياً: نقطة الدخول `app/main.py` (`app = create_app()`)، و`vercel.json` يضمّن `app/**` ويحدّد `maxDuration: 60`؛ لا حاجة إلى `rewrites`.
 - من لوحة Vercel: **Add New → Project → استورد مستودع GitHub** ثم أضف متغيرات البيئة:
   `GEMINI_API_KEY`، `DATABASE_URL`، `SECRET_KEY` (قيمة عشوائية طويلة)، و(اختياري) `MASTER_PASSCODE`.
 - المدة القصوى للدالة 60 ثانية (`maxDuration`)، وهي كافية لتوليد المحتوى.
@@ -184,7 +184,6 @@ dalili/
 │   ├── ARCHITECTURE.md  # تنظيم المستودع والطبقات وقرارات التقنية
 │   └── ROADMAP.md       # خارطة الطريق والمهام
 ├── .github/workflows/   # ci.yml (فحص + اختبارات) + build-desktop.yml (Windows/Linux/macOS)
-├── api/index.py         # مدخل Vercel Serverless
 ├── data/dalili.db       # (محلي) — في نسخة الحاسوب: مجلد بيانات المستخدم
 ├── requirements.txt / requirements-desktop.txt / requirements-dev.txt
 ├── pyproject.toml       # الحِزم + إعدادات ruff / pytest (متوافق مع uv)

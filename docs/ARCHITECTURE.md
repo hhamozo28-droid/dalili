@@ -17,7 +17,7 @@
           ┌───────────────┬─────────┼─────────┬───────────────┐
           ▼               ▼         ▼         ▼               ▼
       🌐 ويب         📱 PWA      💻 حاسوب    ☁️ Vercel      🧪 اختبارات
-   (المتصفح)      (manifest+   (desktop.py  (api/index.py  (tests/)
+   (المتصفح)      (manifest+   (desktop.py  (Vercel      (tests/)
                    sw.js)       + PyInstaller) Serverless)
 ```
 
@@ -25,7 +25,7 @@
 
 - **الهاتف**: PWA من نفس الصفحات (تثبيت من المتصفح) — ثم تغليف Capacitor/TWA للنشر في المتاجر إن لزم.
 - **الحاسوب**: نافذة أصلية (pywebview) تُشغّل نفس الخادم محلياً + ملف تنفيذي واحد (PyInstaller).
-- **الويب**: النشر على Vercel عبر `api/index.py` + قاعدة Neon/PostgreSQL.
+- **الويب**: النشر على Vercel (يدعم FastAPI أصلياً عبر `app/main.py`) + قاعدة Neon/PostgreSQL.
 
 ---
 
@@ -57,7 +57,7 @@
 | **الخدمات** | `app/ai_*.py`, `app/slugs.py`, `app/file_parser.py` | منطق التوليد، مزوّدو AI، التطبيع، تحليل الملفات | `generate_guide_ex()` |
 | **البيانات** | `app/database.py`, `app/session_mw.py` | الاتصال (SQLite/PostgreSQL)، الترحيلات، الجلسات | `data_dir()`، `run_migrations()` |
 | **الواجهة** | `app/templates/`, `app/static/` | صفحات Jinja2 عربية RTL + CSS/JS + PWA | `dashboard.html`، `sw.js` |
-| **الأغلفة** | `desktop.py`, `scripts/build_desktop.py`, `api/index.py` | تغليف سطح المكتب / Vercel | — |
+| **الأغلفة** | `desktop.py`, `scripts/build_desktop.py`, `vercel.json` | تغليف سطح المكتب / Vercel | — |
 | **الاختبارات** | `tests/` | pytest + TestClient على قاعدة مؤقتة | `test_app.py` |
 | **الوثائق** | `docs/` + `README/BUILD/DEPLOY` | المعمارية، البناء، النشر | هذا الملف |
 
@@ -90,7 +90,6 @@ dalili/
 │   ├── models.py | database.py | slugs.py | file_parser.py | session_mw.py | seed.py
 │   ├── templates/         # صفحات عربية RTL (+ offline.html)
 │   └── static/            # CSS / JS / manifest.webmanifest / sw.js / icons
-├── api/index.py           # مدخل Vercel Serverless (يستورد app)
 ├── desktop.py             # تشغيل كبرنامج حاسوب (نافذة أصلية pywebview)
 ├── scripts/               # build_desktop.py · make_icons.py · check_connections.py
 ├── tests/                 # pytest (قاعدة مؤقتة، بدون إنترنت)
@@ -106,7 +105,7 @@ dalili/
 ```
 
 > ملاحظة توافقية: `app/main.py` يُعيد تصدير `master_codes` ومنه `app`، لذا تعمل
-> `api/index.py` و`desktop.py` و`scripts/check_connections.py` و`tests/` دون تغيير.
+> `desktop.py` و`scripts/check_connections.py` و`tests/` دون تغيير.
 
 ---
 

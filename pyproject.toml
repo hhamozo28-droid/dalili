@@ -42,6 +42,10 @@ desktop = [
 # تبقى للاستعمال في Vercel و GitHub Actions (PyInstaller). عند إضافة حزمة جديدة
 # أضفها في المكانين معاً (أو استعمل: uv sync).
 
+# Vercel: نقطة الدخول لتطبيق FastAPI (يُكتشف تلقائياً أيضاً من app/main.py)
+[tool.vercel]
+entrypoint = "app.main:app"
+
 [tool.setuptools]
 packages = ["app", "app.core", "app.routers"]
 

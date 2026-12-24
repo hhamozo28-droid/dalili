@@ -38,7 +38,7 @@ def check(base: str) -> int:
             hint = {
                 401: "التنظير (Deployment Protection) مفعّل → Project Settings → Deployment Protection → Disabled",
                 403: "محجوب من Vercel (Protection أو حصة) — راجع إعدادات المشروع",
-                404: "المشروع غير موجود أو الـ rewrite لا يوجّه إلى api/index → تحقّق من vercel.json و Deployments",
+                404: "المشروع غير موجود أو نقطة الدخول غير مكتشفة → تحقّق من app/main.py و Deployments",
                 500: "خطأ في الدالة → افتح Deployments → Functions → Logs",
                 502: "الدالة انهارت عند الإقلاع (استيراد/تبعيات) → راجع Logs",
                 504: "تجاوز المهلة 60s (توليد AI بطيء) → اضبط GEMINI_API_KEY أو AI_PROVIDER=builtin",

@@ -39,8 +39,8 @@
 ## 4) الهيكل
 
 ```
-api/index.py        # مدخل Vercel Serverless (يصدّر app)
-vercel.json         # توجيه كل الطلبات + تضمين app/** + maxDuration 60s
+app/main.py         # نقطة الدخول (app = create_app()) — Vercel يدعم FastAPI أصلياً
+vercel.json         # تضمين app/** + maxDuration 60s (بلا rewrites: المسار الأصلي يصل كما هو)
 app/database.py     # sqlite محلي / postgresql+psycopg على Vercel (NullPool + sslmode=require)
 app/ai_api.py       # Gemini (مفتاح يُقرأ عند الطلب، نموذج gemini-3.8-flash، فحص اتصال)
 app/core/config.py  # الرمز الرئيسي الدائم hamozo28    |  app/routers/api.py  # /api/status
