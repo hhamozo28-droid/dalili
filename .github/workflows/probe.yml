@@ -19,10 +19,15 @@ jobs:
           set +e
           URL="https://dalili-hamozo28.vercel.app"
           {
-            echo "=== GET /login (headers, no follow) ==="; curl -s -m 25 -i "$URL/login" | head -20; echo
-            echo "=== GET /api/status (headers, no follow) ==="; curl -s -m 25 -i "$URL/api/status" | head -20; echo
-            echo "=== GET /api/index/login (headers, no follow) ==="; curl -s -m 25 -i "$URL/api/index/login" | head -20; echo
-            echo "=== POST /login code=hamozo28 ==="; curl -s -m 25 -i "$URL/login" -d "code=hamozo28" | head -20; echo
+            echo "=== GET /login ==="; curl -s -m 25 -o /dev/null -w "HTTP:%{http_code} type:%{content_type}\n" "$URL/login"
+            echo "=== GET /sw.js ==="; curl -s -m 25 -o /dev/null -w "HTTP:%{http_code} type:%{content_type}\n" "$URL/sw.js"
+            echo "=== GET /manifest.webmanifest ==="; curl -s -m 25 -o /dev/null -w "HTTP:%{http_code} type:%{content_type}\n" "$URL/manifest.webmanifest"
+            echo "=== GET /static/css/style.css ==="; curl -s -m 25 -o /dev/null -w "HTTP:%{http_code} type:%{content_type}\n" "$URL/static/css/style.css"
+            echo "=== GET /static/icons/icon-192.png ==="; curl -s -m 25 -o /dev/null -w "HTTP:%{http_code} type:%{content_type}\n" "$URL/static/icons/icon-192.png"
+            echo "=== POST /login (owner) ==="; curl -s -m 25 -c jar.txt -o /dev/null -w "HTTP:%{http_code} -> %{redirect_url}\n" "$URL/login" -d "code=hamozo28"
+            echo "=== GET /dashboard (with session) ==="; curl -s -m 25 -b jar.txt -o dash.html -w "HTTP:%{http_code} size:%{size_download}\n" "$URL/dashboard"
+            echo "folder-guide: $(grep -c 'مجلد الدليل' dash.html)  folder-lessons: $(grep -c 'مجلد الدروس' dash.html)"
+            echo "=== GET /api/status ==="; curl -s -m 25 "$URL/api/status" | head -c 400; echo
           } > probe.txt
           cat probe.txt
 
