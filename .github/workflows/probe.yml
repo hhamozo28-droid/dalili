@@ -1,6 +1,7 @@
 name: probe-live
 
-# workflow تشخيصي مؤقت: يفحص الرابط المنشور ويكتب النتيجة في probe-result.txt
+# workflow تشخيصي: يفحص الرابط المنشور ويكتب النتيجة في probe-result.txt
+# على الفرع probe-log (لا يلمس main).
 on:
   workflow_dispatch:
 
@@ -11,32 +12,30 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Probe deployed URL and commit result
+      - name: Probe deployed URL and store result on probe-log branch
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
           set +e
           URL="https://dalili-hamozo28.vercel.app"
           {
-            echo "=== GET /login ==="; curl -s -m 25 -L -w "\nHTTP:%{http_code} final:%{url_effective}\n" "$URL/login" | head -c 400; echo
-            echo "=== GET /api/status ==="; curl -s -m 25 -L -w "\nHTTP:%{http_code}\n" "$URL/api/status" | head -c 600; echo
-            echo "=== GET /manifest.webmanifest ==="; curl -s -m 25 -L -w "\nHTTP:%{http_code}\n" "$URL/manifest.webmanifest" | head -c 200; echo
-            echo "=== POST /login code=hamozo28 ==="; curl -s -m 25 -i "$URL/login" -d "code=hamozo28" | head -12
-            echo "=== Vercel deployments (latest 5) ==="
-            curl -s -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v6/deployments?projectId=prj_3IfiUiuaWZyvshxFLSxGf4iWfmAL&limit=5" \
-              | python3 -c "import sys,json;d=json.load(sys.stdin);[print(x.get('uid'), x.get('state'), x.get('target'), x.get('url'), (x.get('meta') or {}).get('githubCommitSha','')[:7], (x.get('meta') or {}).get('githubCommitMessage','')[:40]) for x in d.get('deployments',[])]"
-            echo "=== Current production deployment files (api/index.py check) ==="
-            DPL=$(curl -s -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v6/deployments?projectId=prj_3IfiUiuaWZyvshxFLSxGf4iWfmAL&limit=1&target=production" | python3 -c "import sys,json;d=json.load(sys.stdin);print(d['deployments'][0]['uid'] if d.get('deployments') else '')")
-            echo "dpl=$DPL"
-            curl -s -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v6/deployments/$DPL/files" | head -c 400; echo
+            echo "=== GET /login (headers, no follow) ==="; curl -s -m 25 -i "$URL/login" | head -20; echo
+            echo "=== GET /api/status (headers, no follow) ==="; curl -s -m 25 -i "$URL/api/status" | head -20; echo
+            echo "=== GET /api/index/login (headers, no follow) ==="; curl -s -m 25 -i "$URL/api/index/login" | head -20; echo
+            echo "=== POST /login code=hamozo28 ==="; curl -s -m 25 -i "$URL/login" -d "code=hamozo28" | head -20; echo
           } > probe.txt
-          SHA=$(gh api repos/${{ github.repository }}/contents/probe-result.txt --jq .sha 2>/dev/null)
-          if [ -n "$SHA" ]; then
-            gh api -X PUT repos/${{ github.repository }}/contents/probe-result.txt \
-              -f message="probe result" -f content="$(base64 -w0 probe.txt)" -f sha="$SHA" >/dev/null
-          else
-            gh api -X PUT repos/${{ github.repository }}/contents/probe-result.txt \
-              -f message="probe result" -f content="$(base64 -w0 probe.txt)" >/dev/null
-          fi
           cat probe.txt
+
+          REPO="${{ github.repository }}"
+          BASE=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+          if ! gh api "repos/$REPO/git/ref/heads/probe-log" >/dev/null 2>&1; then
+            gh api -X POST "repos/$REPO/git/refs" -f ref="refs/heads/probe-log" -f sha="$BASE" >/dev/null
+          fi
+          SHA=$(gh api "repos/$REPO/contents/probe-result.txt?ref=probe-log" --jq .sha 2>/dev/null)
+          if [ -n "$SHA" ]; then
+            gh api -X PUT "repos/$REPO/contents/probe-result.txt" \
+              -f message="probe result" -f content="$(base64 -w0 probe.txt)" -f sha="$SHA" -f branch=probe-log >/dev/null
+          else
+            gh api -X PUT "repos/$REPO/contents/probe-result.txt" \
+              -f message="probe result" -f content="$(base64 -w0 probe.txt)" -f branch=probe-log >/dev/null
+          fi
