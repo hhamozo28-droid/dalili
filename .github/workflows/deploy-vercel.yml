@@ -12,6 +12,11 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# نشر واحد فقط في كل وقت لكل فرع (لا يتزاحم نشران على نفس النطاق)
+concurrency:
+  group: deploy-vercel-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest

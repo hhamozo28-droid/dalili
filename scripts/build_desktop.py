@@ -22,6 +22,23 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def _utf8_stdio() -> None:
+    """Windows CI يطبع بـ cp1252 فيفشل print مع الرموز التعبيرية — نحوّل الطرفية إلى UTF-8"""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+
+_utf8_stdio()
+
+# وحدات ثقيلة غير مستعملة في التطبيق — استبعادها يسرّع البناء ويصغّر الملف التنفيذي
+_EXCLUDES = [
+    "tkinter", "pytest", "ruff", "numpy", "pandas", "matplotlib", "IPython",
+]
+
+
 def main() -> int:
     try:
         import PyInstaller  # noqa: F401
@@ -52,12 +69,14 @@ def main() -> int:
         "--hidden-import", "python_multipart",
         # pywebview (اختيارية) — تُضمَّن إن كانت مثبّتة
         "--collect-submodules", "webview",
+        *[arg for mod in _EXCLUDES for arg in ("--exclude-module", mod)],
         "--paths", ROOT,
         os.path.join(ROOT, "desktop.py"),
     ]
 
     print("🔨 بناء تطبيق الحاسوب:", " ".join(args[2:]))
-    result = subprocess.run(args, cwd=ROOT)
+    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+    result = subprocess.run(args, cwd=ROOT, env=env)
     if result.returncode != 0:
         print("❌ فشل البناء")
         return result.returncode

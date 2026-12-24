@@ -27,6 +27,18 @@ import urllib.request
 APP_TITLE = "dalili — التكوين المهني"
 
 
+def _utf8_stdio() -> None:
+    """الطرفية على Windows قد تستعمل cp1252 (تفشل مع العربية/الرموز) — نحوّلها إلى UTF-8"""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+
+_utf8_stdio()
+
+
 def _free_port() -> int:
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     s.bind(("127.0.0.1", 0))

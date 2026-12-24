@@ -2,12 +2,26 @@
   "appId": "dz.dalili.app",
   "appName": "dalili",
   "webDir": "www",
+  "loggingBehavior": "none",
   "server": {
     "url": "https://dalili-hamozo28.vercel.app",
     "cleartext": false,
     "androidScheme": "https",
     "iosScheme": "https",
-    "allowNavigation": ["dalili-hamozo28.vercel.app", "*.vercel.app"]
+    "allowNavigation": [
+      "dalili-hamozo28.vercel.app",
+      "dalili-dusky.vercel.app"
+    ],
+    "errorPath": "index.html"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "ios": {
+    "contentInset": "automatic",
+    "limitsNavigationsToAppBoundDomains": false
   },
   "plugins": {
     "SplashScreen": {
@@ -15,8 +29,5 @@
       "backgroundColor": "#1e40af",
       "showSpinner": false
     }
-  },
-  "android": {
-    "allowMixedContent": false
   }
 }

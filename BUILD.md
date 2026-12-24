@@ -38,6 +38,25 @@ python run.py               # http://localhost:8000
 
 > ملاحظة: التثبيت يشترط **HTTPS** (أو localhost). على Vercel مجاني وتلقائي.
 
+### 📲 تجربة التطبيق على الهاتف (خطوتان)
+
+**أ) كـ PWA (فوري، بدون أي أدوات):**
+1. افتح `https://dalili-hamozo28.vercel.app` في متصفح الهاتف.
+2. **Android/Chrome:** ⋮ ← «تثبيت التطبيق» · **iPhone/Safari:** مشاركة ← «إضافة إلى الشاشة الرئيسية».
+3. ادخل بالرمز `hamozo28` — يعمل بملء الشاشة وبدون شريط المتصفح.
+
+**ب) كغلاف Capacitor (APK حقيقي):** الإعداد جاهز في `mobile/capacitor.config.json`
+(`server.url = https://dalili-hamozo28.vercel.app`) — على جهاز فيه Node 20+ وAndroid Studio/Java 17:
+```bash
+cd mobile
+npm install
+npx cap add android     # مرّة واحدة
+npx cap sync android    # ينسخ الإعدادات
+npm run build:apk       # ← android/app/build/outputs/apk/debug/app-debug.apk
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+تفاصيل iOS والخطوات الكاملة: [mobile/README.md](mobile/README.md).
+
 ### متجر Google Play (اختياري لاحقاً)
 بعد النشر على HTTPS، يمكن تغليف نفس الرابط كـ TWA (Trusted Web Activity) بأداة
 [Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap) بدون تغيير أي كود:

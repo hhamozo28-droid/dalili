@@ -68,6 +68,9 @@ def create_app() -> FastAPI:
         response = await call_next(request)
         if request.url.path.startswith("/static/"):
             response.headers.setdefault("Cache-Control", STATIC_CACHE)
+        # ترويسات أمان أساسية (لا تمنع العرض داخل iframe في بيئات المعاينة)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "same-origin")
         return response
 
     return application

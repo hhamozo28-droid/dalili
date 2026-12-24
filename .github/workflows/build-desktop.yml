@@ -13,6 +13,16 @@ on:
       - ".github/workflows/build-desktop.yml"
   workflow_dispatch:
 
+# إلغاء بناء قديم إذا وصل دفع أحدث (يوفّر وقت التخزين المؤقّت ويُسرّع النتيجة)
+concurrency:
+  group: build-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # يمنع أخطاء الترميز على Windows (cp1252) مع النصوص العربية والرموز التعبيرية
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: utf-8
+
 jobs:
   build:
     strategy:
@@ -26,12 +36,15 @@ jobs:
           - os: macos-latest
             artifact: dalili-macos
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
 
       - name: Install dependencies
         run: |

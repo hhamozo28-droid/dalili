@@ -13,3 +13,6 @@ os.environ["DATABASE_URL"] = ""  # قيمة موجودة لكن فارغة → �
 os.environ.setdefault("DALILI_DATA_DIR", tempfile.mkdtemp(prefix="dalili-test-"))
 os.environ["FREE_AI_ENABLED"] = "0"
 os.environ.pop("GITHUB_TOKEN", None)
+# الرموز الرئيسية: قيم فارغة (موجودة) حتى لا تتسرّب قيم `.env` المحلي إلى الاختبارات
+for _key in ("MASTER_PASSCODE", "INITIAL_PASSCODE", "OWNER_PASSCODE"):
+    os.environ[_key] = ""

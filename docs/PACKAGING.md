@@ -44,7 +44,11 @@ npx cap sync
 npx cap open android    # Android Studio → Build APK / AAB
 ```
 
-- العنوان الافتراضي في `mobile/capacitor.config.json` → `server.url` (عدّله لنطاقك الخاص).
+- العنوان مضبوط مسبقاً في `mobile/capacitor.config.json`:
+  `server.url = https://dalili-hamozo28.vercel.app` و`allowNavigation = [dalili-hamozo28.vercel.app, dalili-dusky.vercel.app]`.
+- **تجربة سريعة بدون Android Studio:** افتح الرابط في متصفح الهاتف → «تثبيت التطبيق» (PWA).
+- **بناء APK محلياً:** `cd mobile && npm install && npx cap add android && npx cap sync android && npm run build:apk`
+  ثم `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`.
 - **بديل أسرع لـ Google Play فقط:** TWA عبر **Bubblewrap**:
   ```bash
   npx @bubblewrap/cli init --manifest https://dalili-hamozo28.vercel.app/manifest.webmanifest

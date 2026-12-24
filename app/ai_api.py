@@ -190,6 +190,84 @@ _GENERIC_TITLES = {
 _CONTENT_TAG_RE = re.compile(r"<(h1|h2|h3|h4|div|p|ul|ol|section|table)\b", re.IGNORECASE)
 
 
+_DANGEROUS_BLOCK_RE = re.compile(
+    r"<(script|style|iframe|object|embed)\b[^>]*>.*?</\1\s*>", re.IGNORECASE | re.DOTALL
+)
+_DANGEROUS_TAG_RE = re.compile(r"</?(script|style|iframe|object|embed|form|input|button)\b[^>]*>", re.IGNORECASE)
+_EVENT_ATTR_RE = re.compile(r"""\s+on[a-z]{3,20}\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)""", re.IGNORECASE)
+_JS_URL_RE = re.compile(r"""(href|src)\s*=\s*(["']?)\s*javascript:[^"'\s>]*\2""", re.IGNORECASE)
+_HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+
+
+def _sanitize_html(text: str) -> str:
+    """إزالة ما قد يفسد الصفحة أو يشكّل خطراً من ردّ نموذج خارجي (سكربتات/أنماط/أحداث)"""
+    if not text:
+        return text
+    text = _HTML_COMMENT_RE.sub("", text)
+    text = _DANGEROUS_BLOCK_RE.sub("", text)
+    text = _DANGEROUS_TAG_RE.sub("", text)
+    text = _EVENT_ATTR_RE.sub("", text)
+    text = _JS_URL_RE.sub(r"\1=\2#\2", text)
+    return text
+
+
+def _markdown_to_html(text: str) -> str:
+    """
+    تحويل ردّ Markdown (من بعض النماذج المجانية) إلى HTML بسيط بدل رفضه
+    والعودة إلى المولد المدمج. يُستدعى فقط إذا لم يحتوِ الردّ أي وسم محتوى.
+    """
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    lines = text.split("\n")
+    out: list[str] = []
+    open_list: str | None = None
+
+    def close_list() -> None:
+        nonlocal open_list
+        if open_list:
+            out.append(f"</{open_list}>")
+            open_list = None
+
+    def inline(value: str) -> str:
+        value = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", value)
+        value = re.sub(r"__(.+?)__", r"<b>\1</b>", value)
+        value = re.sub(r"(?<!\*)\*(?!\s)(.+?)(?<!\s)\*(?!\*)", r"<i>\1</i>", value)
+        value = re.sub(r"`([^`]+)`", r"\1", value)
+        return value.strip()
+
+    for raw_line in lines:
+        line = raw_line.rstrip()
+        stripped = line.strip()
+        if not stripped:
+            close_list()
+            continue
+        m = re.match(r"^(#{1,6})\s+(.*)$", stripped)
+        if m:
+            close_list()
+            level = min(len(m.group(1)) + 1, 6)  # # → h2 (لأن h1 للعنوان)
+            out.append(f"<h{level}>{inline(m.group(2))}</h{level}>")
+            continue
+        m = re.match(r"^[-*•]\s+(.*)$", stripped)
+        if m:
+            if open_list != "ul":
+                close_list()
+                out.append("<ul>")
+                open_list = "ul"
+            out.append(f"<li>{inline(m.group(1))}</li>")
+            continue
+        m = re.match(r"^\d+[.)]\s+(.*)$", stripped)
+        if m:
+            if open_list != "ol":
+                close_list()
+                out.append("<ol>")
+                open_list = "ol"
+            out.append(f"<li>{inline(m.group(1))}</li>")
+            continue
+        close_list()
+        out.append(f"<p>{inline(stripped)}</p>")
+    close_list()
+    return "\n".join(out)
+
+
 def _repair_truncated_html(text: str) -> str:
     """إصلاح المحتوى المقطوع (حدّ الرموز): إزالة وسم ناقص وإغلاق الوسوم المفتوحة"""
     if not text:
@@ -216,12 +294,18 @@ def _clean_llm_html(raw: str) -> str:
     text = raw.strip()
 
     # 1) كتلة مسوّرة ```html ... ``` (أكثر ما يفعله النماذج المجانية)
-    m = re.search(r"```(?:html|HTML)?\s*(.*?)```", text, re.DOTALL)
-    if m and _CONTENT_TAG_RE.search(m.group(1)):
+    m = re.search(r"```(?:html|HTML|markdown|md)?\s*(.*?)```", text, re.DOTALL)
+    if m:
         text = m.group(1).strip()
     else:
-        text = re.sub(r"^```(?:html|HTML)?\s*", "", text, flags=re.IGNORECASE)
+        text = re.sub(r"^```(?:html|HTML|markdown|md)?\s*", "", text, flags=re.IGNORECASE)
         text = re.sub(r"\s*```\s*$", "", text)
+
+    # 1.b) ردّ Markdown خالص (بدون أي وسم HTML) → نحوّله إلى HTML بدل رفضه
+    if not _CONTENT_TAG_RE.search(text):
+        looks_like_md = bool(re.search(r"^\s{0,3}(#{1,6}\s+|[-*•]\s+|\d+[.)]\s+)", text, re.MULTILINE))
+        if looks_like_md:
+            text = _markdown_to_html(text)
 
     # 2) إزالة أغلفة المستند الكاملة
     text = re.sub(r"<!DOCTYPE[^>]*>", "", text, flags=re.IGNORECASE)
@@ -241,7 +325,7 @@ def _clean_llm_html(raw: str) -> str:
         if tail and "<" not in tail:
             text = text[:last_close + 1]
 
-    return _repair_truncated_html(text).strip()
+    return _repair_truncated_html(_sanitize_html(text)).strip()
 
 
 # ===== توليد الدليل الكامل (المنهجية الموحدة) =====
@@ -310,13 +394,15 @@ _GUIDE_METHODOLOGY = """أنت أستاذ متخصص في التكوين الم�
 <h2>حلول أوراق التدريب والحالات</h2>
 لكل فصل: <h3>حلول الفصل X</h3> ثم حلول الأوراق والحالات
 
-## متطلبات المحتوى:
-- اللغة: العربية الفصحى الواضحة والمبسطة
-- العمق: مناسب لمستوى متربص في التكوين المهني
-- المحتوى: مرتبط بـ «{subject}» في مجال «{spec}»
-- التنسيق: HTML فقط، استخدم العناصر المحددة أعلاه بالضبط
-- لا تستخدم Markdown، فقط HTML
-- لا تضيف أي نص خارج الهيكل المحدد
+## متطلبات المحتوى (إلزامية):
+- اللغة: العربية الفصحى الواضحة والمبسطة، مع المصطلح المهني بالفرنسية بين قوسين عند أول ذِكر (مثال: ضبط المحرك (réglage moteur)).
+- العمق: مناسب لمستوى متربص في التكوين المهني الجزائري (شهادة الكفاءة المهنية / شهادة التخصص المهني).
+- التخصص: كل المحتوى مرتبط حصراً بـ «{subject}» في مجال «{spec}» — ممنوع الكلام العام أو الحشو.
+- لكل فصل: شرح مفاهيمي لا يقلّ عن 120 كلمة + 4 أوراق تدريب + 2 حالتين تطبيقيتين، بمحتوى حقيقي مفصّل (وضعيات ووسائل وأدوات حقيقية من الورشة).
+- المحتوى التقني يجب أن يكون صحيحاً ودقيقاً: أسماء الأدوات، خطوات الإنجاز، معايير الضبط، درجات الربط، احتياطات السلامة.
+- ممنوع منعاً باتاً: عبارات الحشو مثل «…» أو «إلخ» أو «(يُذكر هنا)» أو «هدف 1/مفهوم 2» أو «العنوان»، وممنوع تكرار نفس الفقرة أو نفس المثال.
+- التنسيق: HTML فقط بالعناصر المحددة أعلاه بالضبط (h2/h3/p/ul/ol/b/div)، بلا Markdown وبلا سمات style أو class غير المذكورة، وبلا <script> أو <style> أو <iframe>.
+- لا تضيف أي نص خارج الهيكل المحدد (لا مقدمة عنك ولا خاتمة).
 
 ابدأ الرد مباشرة بـ <h2>المقدمة</h2> وانتهِ بآخر وسم إغلاق. ممنوع منعاً باتاً: أسوار ``` أو ```html، أو <!DOCTYPE>، أو <html>/<head>/<body>، أو أي كلام/شرح قبل المحتوى أو بعده.
 
@@ -355,27 +441,33 @@ def generate_guide_full(spec: str, subject: str):
 def generate_lesson_simple(spec: str, subject: str):
     """توليد درس كامل (نداء واحد) — أهداف، مفاهيم، شرح، تطبيقات، تمرين، خلاصة"""
     content = _call_llm(
-        f"""أنت أستاذ في التكوين المهني الجزائري. أنتِج درساً تعليمياً كاملاً حول «{subject}» ضمن تخصص «{spec}»، بمستوى متربص في التكوين المهني، بالعربية الفصحى المبسطة.
+        f"""أنت أستاذ خبير في التكوين المهني الجزائري. أنتِج درساً تعليمياً كاملاً ومفصّلاً حول «{subject}» ضمن تخصص «{spec}»، موجّهاً لمتربص في التكوين المهني، بالعربية الفصحى المبسطة مع المصطلح المهني بالفرنسية عند أول ذِكر.
 
-الهيكل المطلوب بالضبط (HTML فقط، بدون Markdown وبدون أي كلام خارج الهيكل):
+الهيكل المطلوب بالضبط (HTML فقط، بهذا الترتيب، وبكل الأقسام إلزامياً):
 
 <h2>درس: {subject}</h2>
 <h3>الأهداف التعلّمية</h3>
-<ul><li>هدف 1</li><li>هدف 2</li><li>هدف 3</li></ul>
+<ul><li>4 أهداف سلوكية قابلة للقياس، تبدأ كلها بـ «أن يكون المتربص قادراً على…»</li></ul>
 <h3>المفاهيم الأساسية</h3>
-<ul><li>مفهوم 1: تعريف موجز</li><li>مفهوم 2: تعريف موجز</li><li>مفهوم 3: تعريف موجز</li></ul>
+<ul><li>5 إلى 7 مفاهيم تقنية مع تعريف موجز ودقيق لكل مفهوم (المصطلح بالعربية والفرنسية)</li></ul>
 <h3>الشرح التفصيلي</h3>
-<p>شرح مفصّل للموضوع في فقرتين إلى ثلاث فقرات، مع المصطلحات المهنية بالعربية والفرنسية عند الحاجة.</p>
+<p>3 إلى 4 فقرات مفصّلة (لا تقلّ عن 150 كلمة إجمالاً) تشرح المبدأ التقني، المكوّنات، طريقة العمل، والعلاقة بينها، بأسلوب مهني دقيق.</p>
 <h3>التطبيقات العملية</h3>
-<ol><li>تطبيق عملي 1: الخطوات</li><li>تطبيق عملي 2: الخطوات</li></ol>
+<ol><li>3 تطبيقات مهنية واقعية من الورشة/المصلحة، لكل تطبيق: الهدف، الأدوات والوسائل، وخطوات الإنجاز المرقّمة.</li></ol>
+<h3>الأخطاء الشائعة واحتياطات السلامة</h3>
+<ul><li>3 أخطاء يقع فيها المتربص عادةً + كيفية تفاديها</li><li>قواعد السلامة والصحة المهنية الخاصة بهذا الموضوع ومعدات الوقاية اللازمة</li></ul>
 <h3>تمرين تطبيقي</h3>
-<p><b>الوضعية:</b> وضعية مهنية قصيرة. <b>المطلوب:</b> المهام المطلوبة.</p>
+<p><b>الوضعية:</b> وضعية مهنية قصيرة وواقعية. <b>المطلوب:</b> المهام المطلوبة بدقّة. <b>معايير التقييم:</b> 3 معايير واضحة.</p>
 <h3>الخلاصة</h3>
-<p>ملخص من 2-3 أسطر لأهم النقاط.</p>
+<p>ملخّص من 3 أسطر يربط المفاهيم بالتطبيق العملي.</p>
 <h3>تقييم ذاتي</h3>
-<ul><li>أستطيع أن … (3 معايير)</li></ul>
+<ul><li>4 عبارات تقييم ذاتي يبدأ كل منها بـ «أستطيع أن…»</li></ul>
 
-ابدأ الرد مباشرة بـ <h2> ولا تكتب أسوار ``` ولا أي كلام قبل المحتوى أو بعده.""",
+قواعد الجودة الإلزامية:
+- المحتوى يجب أن يكون حقيقياً ومحدّداً ومرتبطاً بـ «{subject}» في «{spec}» — ممنوع الحشو أو العموميات.
+- أسماء الأدوات، خطوات العمل، والأرقام/المعايير يجب أن تكون صحيحة تقنياً.
+- ممنوع منعاً باتاً: عبارات مثل «هدف 1», «مفهوم 1», «…», «إلخ», «(يُذكر هنا)», أو تكرار نفس الفقرة/المثال.
+- ابدأ الرد مباشرة بـ <h2> ولا تكتب أسوار ``` ولا Markdown ولا أي كلام قبل المحتوى أو بعده، ولا تستعمل <script>/<style>/<iframe>.""",
         temperature=0.7, max_tokens=3000
     )
     content = _clean_llm_html(content)
