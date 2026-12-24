@@ -50,6 +50,15 @@ def active_provider() -> str:
     return provider_chain()[0]
 
 
+def _last_skip_reason() -> str:
+    """سبب آخر عودة إلى المولد المدمج (محتوان AI ناقص مثلاً) — للتشخيص"""
+    try:
+        from .ai_generator import last_ai_skip
+        return last_ai_skip()
+    except Exception:
+        return ""
+
+
 def ai_status() -> dict:
     """حالة مزوّدي الذكاء الاصطناعي — للتشخيص"""
     from . import ai_free
@@ -69,7 +78,16 @@ def ai_status() -> dict:
         },
         "free": free_st,
         "model": model_name() if api_key() else free_st.get("model", ""),
+        "last_fallback": _last_skip_reason(),
     }
+
+
+def _gemini_timeout() -> int:
+    """مهلة نداء Gemini بالثواني (افتراضي 55 لتبقى داخل حدّ Vercel 60 ثانية)"""
+    try:
+        return max(10, int(os.environ.get("GEMINI_TIMEOUT") or 55))
+    except ValueError:
+        return 55
 
 
 def _call_gemini(prompt: str, temperature: float = 0.7, max_tokens: int = 8000) -> str:
@@ -92,7 +110,7 @@ def _call_gemini(prompt: str, temperature: float = 0.7, max_tokens: int = 8000) 
     }
     for attempt in range(5):
         try:
-            response = requests.post(GEMINI_URL, headers=headers, json=data, timeout=120)
+            response = requests.post(GEMINI_URL, headers=headers, json=data, timeout=_gemini_timeout())
             if response.status_code == 503:
                 if attempt < 4:
                     time.sleep(3 * (attempt + 1))
@@ -334,22 +352,30 @@ def generate_guide_full(spec: str, subject: str):
 # ===== توليد الدرس (مختصر — بدون المنهجية الموحدة) =====
 
 def generate_lesson_simple(spec: str, subject: str):
-    """توليد درس مختصر (نداء واحد فقط) — ليس دليلاً كاملاً"""
+    """توليد درس كامل (نداء واحد) — أهداف، مفاهيم، شرح، تطبيقات، تمرين، خلاصة"""
     content = _call_llm(
-        f"""أنت أستاذ في التكوين المهني. أنتِج درساً تعليمياً مختصراً حول "{subject}" ضمن تخصص "{spec}".
+        f"""أنت أستاذ في التكوين المهني الجزائري. أنتِج درساً تعليمياً كاملاً حول «{subject}» ضمن تخصص «{spec}»، بمستوى متربص في التكوين المهني، بالعربية الفصحى المبسطة.
 
-الهيكل:
-<h3>الأهداف</h3>
+الهيكل المطلوب بالضبط (HTML فقط، بدون Markdown وبدون أي كلام خارج الهيكل):
+
+<h2>درس: {subject}</h2>
+<h3>الأهداف التعلّمية</h3>
 <ul><li>هدف 1</li><li>هدف 2</li><li>هدف 3</li></ul>
 <h3>المفاهيم الأساسية</h3>
-<ul><li>مفهوم 1</li><li>مفهوم 2</li><li>مفهوم 3</li></ul>
+<ul><li>مفهوم 1: تعريف موجز</li><li>مفهوم 2: تعريف موجز</li><li>مفهوم 3: تعريف موجز</li></ul>
+<h3>الشرح التفصيلي</h3>
+<p>شرح مفصّل للموضوع في فقرتين إلى ثلاث فقرات، مع المصطلحات المهنية بالعربية والفرنسية عند الحاجة.</p>
 <h3>التطبيقات العملية</h3>
-<ul><li>تطبيق 1</li><li>تطبيق 2</li></ul>
-<h3>خلاصة</h3>
-<p>ملخص النقاط</p>
+<ol><li>تطبيق عملي 1: الخطوات</li><li>تطبيق عملي 2: الخطوات</li></ol>
+<h3>تمرين تطبيقي</h3>
+<p><b>الوضعية:</b> وضعية مهنية قصيرة. <b>المطلوب:</b> المهام المطلوبة.</p>
+<h3>الخلاصة</h3>
+<p>ملخص من 2-3 أسطر لأهم النقاط.</p>
+<h3>تقييم ذاتي</h3>
+<ul><li>أستطيع أن … (3 معايير)</li></ul>
 
-HTML فقط، لا Markdown. ابدأ مباشرة بـ <h3>الأهداف</h3> ولا تكتب أسوار ``` ولا أي كلام قبل المحتوى أو بعده.""",
-        temperature=0.7, max_tokens=2500
+ابدأ الرد مباشرة بـ <h2> ولا تكتب أسوار ``` ولا أي كلام قبل المحتوى أو بعده.""",
+        temperature=0.7, max_tokens=3000
     )
     content = _clean_llm_html(content)
     title = _title_from_content(content, f"درس {subject} — {spec}")

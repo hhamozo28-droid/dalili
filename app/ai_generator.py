@@ -6,16 +6,51 @@
 إذا لم يكن المفتاح متاحاً أو تجاوز الحصة، يعود إلى المولد المدمج الذي
 يتبع نفس المنهجية الموحدة: 8 فصول، أوراق تدريب، حالات تطبيقية، بطاقات مهارات، حلول.
 """
+import os
 import random
+
+# الحد الأدنى المقبول لطول المحتوى المولَّد بالذكاء الاصطناعي حتى يُعتبر «كاملاً».
+# المزوّدات المجانية تحدّ من عدد الرموز، فقد تعيد مقدمةً مقطوعة؛ في هذه الحالة
+# نعتبر التوليد فاشلاً ونعود إلى المولد المدمج (محتوى كامل دائماً).
+_MIN_AI_CHARS = {"guide": 3000, "lesson": 500}
+_MIN_AI_HEADINGS = {"guide": 3, "lesson": 2}
+
+# سبب آخر تجاهل لمخرجات الذكاء الاصطناعي (للتشخيص في /api/status)
+_last_ai_skip = ""
+
+
+def ai_min_chars(kind: str) -> int:
+    """الحد الأدنى لطول المحتوى — قابل للضبط عبر AI_MIN_GUIDE_CHARS / AI_MIN_LESSON_CHARS"""
+    env_name = "AI_MIN_GUIDE_CHARS" if kind == "guide" else "AI_MIN_LESSON_CHARS"
+    default = _MIN_AI_CHARS.get(kind, 500)
+    try:
+        return max(100, int(os.environ.get(env_name) or default))
+    except ValueError:
+        return default
+
+
+def looks_complete(kind: str, content: str) -> bool:
+    """هل المحتوى المولَّد كامل (طويل بما يكفي + بنية عناوين) أم مقطوع؟"""
+    text = (content or "").strip().lower()
+    if len(text) < ai_min_chars(kind):
+        return False
+    headings = text.count("<h2") + text.count("<h3")
+    return headings >= _MIN_AI_HEADINGS.get(kind, 2)
+
+
+def last_ai_skip() -> str:
+    """سبب آخر تجاهل لمخرجات الذكاء الاصطناعي (نص فارغ إن لم يُتجاهل شيء)"""
+    return _last_ai_skip
 
 
 def _try_ai(spec: str, subject: str, kind: str):
     """
     محاولة التوليد بالذكاء الاصطناعي الخارجي:
       1) Gemini إن وُجد مفتاح
-      2) الأداة المجانية عبر الرابط (بدون مفتاح) — Pollinations
-    يُرجع (title, content, provider) أو None عند الفشل.
+      2) الأداة المجانية عبر الرابط (بدون مفتاح) — Pollinations / LLM7
+    يُرجع (title, content, provider) أو None عند الفشل أو إذا كان المحتوى ناقصاً.
     """
+    global _last_ai_skip
     try:
         from .ai_api import active_provider, generate_guide_full, generate_lesson_simple, is_available
         if is_available():
@@ -24,10 +59,13 @@ def _try_ai(spec: str, subject: str, kind: str):
                 title, content = generate_guide_full(spec, subject)
             else:
                 title, content = generate_lesson_simple(spec, subject)
-            if title and content:
+            if title and content and looks_complete(kind, content):
+                _last_ai_skip = ""
                 return title, content, provider
-    except Exception:
-        pass
+            if content:
+                _last_ai_skip = f"محتوى {provider} ناقص/مقطوع ({len(content)} حرفاً) — تم استعمال المولد المدمج"
+    except Exception as e:
+        _last_ai_skip = f"فشل مزوّد الذكاء الاصطناعي: {type(e).__name__}: {str(e)[:120]}"
     return None
 
 

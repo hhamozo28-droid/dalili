@@ -1,0 +1,42 @@
+name: deploy-vercel
+
+# نشر تلقائي على Vercel عند كل دفع إلى main — بدون الحاجة إلى ربط Git Integration.
+#
+# المطلوب مرّة واحدة في GitHub: Settings → Secrets and variables → Actions:
+#   VERCEL_TOKEN      (إلزامي)  من https://vercel.com/account/tokens
+#   VERCEL_ORG_ID     (اختياري) من .vercel/project.json أو Team Settings
+#   VERCEL_PROJECT_ID (اختياري) من .vercel/project.json
+# إن لم يكن VERCEL_TOKEN مضبوطاً يُتجاهل النشر بهدوء (لا يفشل الـ workflow).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Skip notice (no token)
+        if: env.VERCEL_TOKEN == ''
+        run: echo "::warning::VERCEL_TOKEN secret is not set — skipping Vercel deploy."
+
+      - uses: actions/setup-node@v4
+        if: env.VERCEL_TOKEN != ''
+        with:
+          node-version: "20"
+
+      - name: Pull / Build / Deploy (production)
+        if: env.VERCEL_TOKEN != ''
+        run: |
+          npm i -g vercel@latest
+          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          vercel build --prod --token="$VERCEL_TOKEN"
+          URL=$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN")
+          echo "✅ Deployed: $URL"
+          echo "### 🚀 Vercel deployment: $URL" >> "$GITHUB_STEP_SUMMARY"

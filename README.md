@@ -89,10 +89,20 @@
   `GEMINI_API_KEY`، `DATABASE_URL`، `SECRET_KEY` (قيمة عشوائية طويلة)، و(اختياري) `MASTER_PASSCODE`.
 - المدة القصوى للدالة 60 ثانية (`maxDuration`)، وهي كافية لتوليد المحتوى.
 
+### سلسلة الذكاء الاصطناعي وحارس الجودة
+
+الترتيب تلقائي: `gemini` (إن وُجد `GEMINI_API_KEY`) ← `github models` (إن وُجد `GITHUB_TOKEN`) ←
+`pollinations` ← `llm7` ← **المولد المدمج** (يعمل دائماً حتى بدون إنترنت).
+
+إذا أعاد مزوّد مجاني محتوى مقطوعاً (حدّ الرموز)، يرفضه **حارس الجودة** في `app/ai_generator.py`
+ويعود إلى المولد المدمج الكامل، فلا يُخزَّن للأستاذ محتوى ناقص. السبب يظهر في `/api/status`
+تحت `ai.last_fallback`.
+
 ### فحص الاتصالات
 
 ```bash
-python scripts/check_connections.py      # يفحص القاعدة + Gemini + الإعدادات
+python scripts/check_connections.py      # يفحص القاعدة + Gemini + الإعدادات (محلياً)
+python scripts/check_live.py https://<project>.vercel.app   # فحص رابط منشور وتشخيص أعطاله
 ```
 
 أو بعد التشغيل: `GET /api/status` (حالة عامة) و`GET /api/status/ai` (فحص حقيقي لـ Gemini).
