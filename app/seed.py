@@ -4,6 +4,7 @@
 يتم إنشاء رموز دخول أولية فقط.
 """
 import secrets
+
 from .database import SessionLocal
 from .models import Passcode, init_db
 

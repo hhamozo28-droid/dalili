@@ -43,6 +43,6 @@ api/index.py        # مدخل Vercel Serverless (يصدّر app)
 vercel.json         # توجيه كل الطلبات + تضمين app/** + maxDuration 60s
 app/database.py     # sqlite محلي / postgresql+psycopg على Vercel (NullPool + sslmode=require)
 app/ai_api.py       # Gemini (مفتاح يُقرأ عند الطلب، نموذج gemini-3.8-flash، فحص اتصال)
-app/main.py         # الرمز الرئيسي الدائم hamozo28 + /api/status
+app/core/config.py  # الرمز الرئيسي الدائم hamozo28    |  app/routers/api.py  # /api/status
 scripts/check_connections.py   # فحص محلي للاتصالات الثلاثة
 ```

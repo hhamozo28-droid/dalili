@@ -143,13 +143,23 @@ FREE_AI_ENABLED=0 pytest -q      # الدخول، الرموز لمرة واحد
 ```
 dalili/
 ├── app/
-│   ├── main.py          # تطبيق FastAPI + auth + PWA routes
+│   ├── main.py          # مصنع التطبيق (create_app + middleware) + ضمّ المسارات
+│   ├── core/
+│   │   ├── config.py    # المسارات + القوالب + الرموز الرئيسية (master_codes)
+│   │   └── security.py  # is_logged_in / is_owner / إعادات التوجيه
+│   ├── routers/         # المسارات مقسّمة حسب المجال
+│   │   ├── auth.py      # /login /logout /passcode/new /passcodes
+│   │   ├── web.py       # /dashboard /view/* /edit/* /delete/*
+│   │   ├── generate.py  # /generate + التوليد من ملف برنامج (3 مراحل)
+│   │   ├── pwa.py       # /manifest.webmanifest /sw.js /offline
+│   │   └── api.py       # /api/status /api/status/ai /api/specializations
 │   ├── ai_api.py        # توصيل Google Gemini + سلسلة المزوّدين
 │   ├── ai_free.py       # مزوّدات مجانية بدون مفتاح (GitHub Models / Pollinations / LLM7)
 │   ├── ai_generator.py  # محرك التوليد + المولد المدمج
 │   ├── slugs.py         # مساعدات التخصص/المادة (فريدة داخل التخصص)
 │   ├── models.py        # نماذج البيانات (تخصص → مادة → أدلة + دروس)
 │   ├── database.py      # SQLite محلي/مكتبي أو PostgreSQL (Neon)
+│   ├── file_parser.py   # قراءة ملفات PDF/DOCX/TXT المرفوعة
 │   ├── session_mw.py    # جلسات تتكيّف مع HTTP/HTTPS
 │   ├── seed.py          # رموز دخول تجريبية
 │   ├── templates/       # صفحات عربية RTL (+ offline.html)
@@ -159,14 +169,22 @@ dalili/
 │   ├── build_desktop.py # تجميع ملف تنفيذي (PyInstaller)
 │   ├── make_icons.py    # توليد الأيقونات (PWA + favicon)
 │   └── check_connections.py
-├── tests/test_app.py    # اختبارات pytest
-├── .github/workflows/build-desktop.yml   # بناء تلقائي Windows/Linux/macOS
+├── tests/               # اختبارات pytest
+├── docs/
+│   ├── ARCHITECTURE.md  # تنظيم المستودع والطبقات وقرارات التقنية
+│   └── ROADMAP.md       # خارطة الطريق والمهام
+├── .github/workflows/   # ci.yml (فحص + اختبارات) + build-desktop.yml (Windows/Linux/macOS)
 ├── api/index.py         # مدخل Vercel Serverless
 ├── data/dalili.db       # (محلي) — في نسخة الحاسوب: مجلد بيانات المستخدم
 ├── requirements.txt / requirements-desktop.txt / requirements-dev.txt
+├── pyproject.toml       # الحِزم + إعدادات ruff / pytest (متوافق مع uv)
+├── Makefile             # install / run / test / lint / build-desktop
 ├── BUILD.md / DEPLOY.md
 └── run.py
 ```
+
+> 🏗️ **تنظيم المستودع وقرارات المعمارية**: انظر [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+> و[خارطة الطريق](docs/ROADMAP.md). أوامر مختصرة: `make run` · `make test` · `make lint` · `make build-desktop`.
 
 ## 🛠 التقنيات
 

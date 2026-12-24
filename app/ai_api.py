@@ -4,10 +4,11 @@
 
 إذا لم يكن هناك API Key، يعود إلى المولد المدمج (ai_generator.py)
 """
-import os
-import requests
 import json
+import os
 import re
+
+import requests
 
 # ملاحظة: نقرأ المفتاح عند كل نداء (وليس مرة واحدة عند الاستيراد)
 # حتى يعمل مع متغيرات بيئة Vercel / Neon بدون إعادة تشغيل.
@@ -96,7 +97,7 @@ def _call_gemini(prompt: str, temperature: float = 0.7, max_tokens: int = 8000) 
                 if attempt < 4:
                     time.sleep(3 * (attempt + 1))
                     continue
-                raise Exception(f"Gemini API 503 — النموذج تحت ضغط طلب عالٍ")
+                raise Exception("Gemini API 503 — النموذج تحت ضغط طلب عالٍ")
             if response.status_code != 200:
                 raise Exception(f"Gemini API error: {response.status_code} — {response.text[:300]}")
             result = response.json()
@@ -113,10 +114,10 @@ def _call_gemini(prompt: str, temperature: float = 0.7, max_tokens: int = 8000) 
                 time.sleep(3 * (attempt + 1))
                 continue
             _last_error = "Gemini API timeout"
-            raise Exception(_last_error)
+            raise Exception(_last_error) from None
         except Exception as e:
             _last_error = f"{type(e).__name__}: {str(e)[:200]}"
-            raise
+            raise RuntimeError(_last_error) from e
     _last_error = "Gemini API exhausted retries"
     raise Exception(_last_error)
 

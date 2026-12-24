@@ -4,9 +4,11 @@
 رمز الدخول: Passcode (مرة واحدة)
 """
 from datetime import datetime
-from .database import Base, engine, SessionLocal
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Boolean
+
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
+
+from .database import Base, SessionLocal, engine
 
 
 class Specialization(Base):

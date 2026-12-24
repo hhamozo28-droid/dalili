@@ -15,6 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from dotenv import load_dotenv  # noqa: E402
+
 load_dotenv(os.path.join(ROOT, ".env"))
 
 OK = "✅"
@@ -24,9 +25,10 @@ NO = "❌"
 def check_db():
     print("\n— 1) قاعدة البيانات —")
     try:
+        from sqlalchemy import text
+
         from app.database import db_backend, engine, run_migrations
         from app.models import init_db
-        from sqlalchemy import text
         init_db()
         run_migrations()
         with engine.connect() as conn:
@@ -44,8 +46,8 @@ def check_db():
 def check_ai():
     print("\n— 2) الذكاء الاصطناعي (Gemini أو أداة مجانية بدون مفتاح) —")
     try:
-        from app.ai_api import api_key, ai_status, check_connection
         from app import ai_free
+        from app.ai_api import ai_status, api_key, check_connection
         st = ai_status()
         print(f"   المزوّد النشط: {st['provider']} | السلسلة: {' → '.join(st['chain'])}")
         if api_key():

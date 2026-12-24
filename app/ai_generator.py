@@ -6,9 +6,7 @@
 إذا لم يكن المفتاح متاحاً أو تجاوز الحصة، يعود إلى المولد المدمج الذي
 يتبع نفس المنهجية الموحدة: 8 فصول، أوراق تدريب، حالات تطبيقية، بطاقات مهارات، حلول.
 """
-import os
 import random
-from typing import Tuple
 
 
 def _try_ai(spec: str, subject: str, kind: str):
@@ -19,7 +17,7 @@ def _try_ai(spec: str, subject: str, kind: str):
     يُرجع (title, content, provider) أو None عند الفشل.
     """
     try:
-        from .ai_api import generate_guide_full, generate_lesson_simple, is_available, active_provider
+        from .ai_api import active_provider, generate_guide_full, generate_lesson_simple, is_available
         if is_available():
             provider = active_provider()   # gemini | free
             if kind == "guide":
@@ -33,7 +31,7 @@ def _try_ai(spec: str, subject: str, kind: str):
     return None
 
 
-def generate_guide_ex(spec: str, subject: str) -> Tuple[str, str, str]:
+def generate_guide_ex(spec: str, subject: str) -> tuple[str, str, str]:
     """توليد دليل المتربص — يُرجع (العنوان، المحتوى، المصدر: gemini|free|builtin)"""
     result = _try_ai(spec, subject, "guide")
     if result:
@@ -42,7 +40,7 @@ def generate_guide_ex(spec: str, subject: str) -> Tuple[str, str, str]:
     return title, content, "builtin"
 
 
-def generate_lesson_ex(spec: str, subject: str) -> Tuple[str, str, str]:
+def generate_lesson_ex(spec: str, subject: str) -> tuple[str, str, str]:
     """توليد درس التكوين المهني — يُرجع (العنوان، المحتوى، المصدر: gemini|free|builtin)"""
     result = _try_ai(spec, subject, "lesson")
     if result:
@@ -51,13 +49,13 @@ def generate_lesson_ex(spec: str, subject: str) -> Tuple[str, str, str]:
     return title, content, "builtin"
 
 
-def generate_guide(spec: str, subject: str) -> Tuple[str, str]:
+def generate_guide(spec: str, subject: str) -> tuple[str, str]:
     """توليد دليل المتربص — يستخدم Gemini عند توفر المفتاح، وإلا المولد المدمج"""
     title, content, _src = generate_guide_ex(spec, subject)
     return title, content
 
 
-def generate_lesson(spec: str, subject: str) -> Tuple[str, str]:
+def generate_lesson(spec: str, subject: str) -> tuple[str, str]:
     """توليد درس التكوين المهني — يستخدم Gemini عند توفر المفتاح، وإلا المولد المدمج"""
     title, content, _src = generate_lesson_ex(spec, subject)
     return title, content
@@ -191,7 +189,6 @@ def _build_worksheet(ws_num: int, chapter_idx: int, topic: str, spec: str, subje
 def _build_case(case_num: int, chapter_idx: int, topic: str, spec: str, subject: str) -> str:
     """بناء حالة تطبيقية واحدة"""
     case_label = f"0{case_num}" if case_num < 10 else str(case_num)
-    chapter_name = _ROMAN[chapter_idx]
 
     html = f"""<div class="case">
 <h3>حالة تطبيقية {case_label} — {topic}</h3>
@@ -289,15 +286,14 @@ def _build_skill_card(skill_num: int, title: str, spec: str, subject: str) -> st
 def _build_solutions(chapter_idx: int) -> str:
     """بناء حلول لفصل واحد"""
     chapter_name = _ROMAN[chapter_idx]
-    chapter_num = chapter_idx + 1
 
     solutions = [
-        f"<li>ورقة تدريب 01: الإجابة الصحيحة تتطلّب تطبيق المفاهيم الأساسية بدقة، مع التحقق من كل مرحلة.</li>",
-        f"<li>ورقة تدريب 02: يجب استخدام الأدوات المناسبة لكل مهمة، مع تطبيق تقنيات العمل الصحيحة.</li>",
-        f"<li>ورقة تدريب 03: التركيب يتمّ وفق الترتيب المحدد، والضبط يتبع المعايير المحددة.</li>",
-        f"<li>ورقة تدريب 04: التشخيص يتمّ من خلال تحليل الأعراض وتطبيق أدوات الفحص المناسبة.</li>",
-        f"<li>حالة تطبيقية 01: التحليل الصحيح يتطلّب مقارنة النتائج مع المعايير، وتسجيل الملاحظات.</li>",
-        f"<li>حالة تطبيقية 02: التركيب والضبط يتبعان الإجراءات المحددة، مع التحقق من النتائج.</li>",
+        "<li>ورقة تدريب 01: الإجابة الصحيحة تتطلّب تطبيق المفاهيم الأساسية بدقة، مع التحقق من كل مرحلة.</li>",
+        "<li>ورقة تدريب 02: يجب استخدام الأدوات المناسبة لكل مهمة، مع تطبيق تقنيات العمل الصحيحة.</li>",
+        "<li>ورقة تدريب 03: التركيب يتمّ وفق الترتيب المحدد، والضبط يتبع المعايير المحددة.</li>",
+        "<li>ورقة تدريب 04: التشخيص يتمّ من خلال تحليل الأعراض وتطبيق أدوات الفحص المناسبة.</li>",
+        "<li>حالة تطبيقية 01: التحليل الصحيح يتطلّب مقارنة النتائج مع المعايير، وتسجيل الملاحظات.</li>",
+        "<li>حالة تطبيقية 02: التركيب والضبط يتبعان الإجراءات المحددة، مع التحقق من النتائج.</li>",
     ]
 
     solutions_html = "".join(solutions)
@@ -405,7 +401,7 @@ def _build_title(spec: str, subject: str) -> str:
     return random.choice(templates)
 
 
-def _generate_builtin_guide(spec: str, subject: str) -> Tuple[str, str]:
+def _generate_builtin_guide(spec: str, subject: str) -> tuple[str, str]:
     """توليد دليل المتربص الكامل بالمولد المدمج — يتبع المنهجية الموحدة"""
     title = _build_title(spec, subject)
     content = _build_full_guide(spec, subject)
@@ -423,7 +419,7 @@ def _build_lesson_title(spec: str, subject: str) -> str:
     return random.choice(templates)
 
 
-def _generate_builtin_lesson(spec: str, subject: str) -> Tuple[str, str]:
+def _generate_builtin_lesson(spec: str, subject: str) -> tuple[str, str]:
     """توليد درس التكوين المهني بالمولد المدمج (مختصر)"""
     title = _build_lesson_title(spec, subject)
     content = f"""<h3>الأهداف</h3>

@@ -13,7 +13,7 @@ import json
 from base64 import b64decode, b64encode
 from typing import Literal
 
-from itsdangerous import BadSignature, TimestampSigner
+from itsdangerous import BadSignature
 from starlette.datastructures import MutableHeaders
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.requests import HTTPConnection

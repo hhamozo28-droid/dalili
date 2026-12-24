@@ -16,7 +16,6 @@
 كل الدوال ترجع/ترفع أخطاء واضحة تُعرض في /api/status، وعند فشل الجميع
 يستخدم التطبيق المولد المدمج تلقائياً.
 """
-import json
 import os
 import re
 import time
