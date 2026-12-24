@@ -94,3 +94,35 @@ python scripts/check_live.py https://<project>.vercel.app
   ويُعرض في `/dashboard` و`/view/guide/{id}` و`/view/lesson/{id}`.
 - **رمز الدخول مرة واحدة**: كل رمز عادي يُستهلك عند أول دخول ناجح (`used=True`)؛
   الرمز الرئيسي `hamozo28` دائم ولا يُستهلك، وهو وحده ينشئ رموزاً جديدة (`/passcode/new`).
+
+## 7) الرابط المباشر (مُتحقَّق منه)
+
+**https://dalili-hamozo28.vercel.app** — التطبيق يعمل مباشرةً:
+
+| المسار | النتيجة |
+| --- | --- |
+| `/login` | 200 (صفحة الدخول العربية RTL) |
+| `POST /login` بالرمز `hamozo28` | 302 → `/dashboard` |
+| `/dashboard` | 200 مع «مجلد الدليل» و«مجلد الدروس» |
+| `/manifest.webmanifest` · `/sw.js` · `/static/*` | 200 (PWA كامل) |
+| `/api/status` | `{"database":{"backend":"postgresql","connected":true},"ai":{"provider":"gemini",...}}` |
+
+### سبب العطل السابق وإصلاحه
+
+كان `vercel.json` يوجّه كل الطلبات بـ `rewrites` إلى `/api/index`، وهذا **يُلغي المسار الأصلي**
+(تصل كل الطلبات إلى FastAPI بالمسار `/api/index`)، فكانت النتيجة 404 لكل الصفحات.
+الحل: Vercel يدعم **FastAPI أصلياً**؛ نُصدّر `app` من `app/main.py` (وهو ما يفعله المشروع)،
+ونضع نقطة الدخول في `pyproject.toml`:
+
+```toml
+[tool.vercel]
+entrypoint = "app.main:app"
+```
+
+مع `vercel.json` بسيط يضمّن `app/**` ويحدّد `maxDuration: 60` — **بلا rewrites**، فيصل
+كل مسار إلى FastAPI كما هو. (حُذف `api/index.py` القديم ولم تعد الحماية `ssoProtection` مفعّلة.)
+
+### النشر التلقائي
+
+`.github/workflows/deploy-vercel.yml` ينشر عند كل دفع إلى `main` باستعمال السرّ
+`VERCEL_TOKEN` المضبوط في GitHub → Settings → Secrets and variables → Actions.
