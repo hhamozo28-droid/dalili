@@ -67,7 +67,7 @@ jobs:
         run: |
           python - <<'PY'
           from app.main import app
-          paths = {r.path for r in app.routes}
+          paths = {getattr(r, "path", "") for r in app.routes}
           for expected in ("/login", "/dashboard", "/generate", "/api/status", "/manifest.webmanifest"):
               assert expected in paths, f"missing route {expected}"
           print("routes ok:", len(paths))
