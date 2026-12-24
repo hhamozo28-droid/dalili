@@ -1,0 +1,32 @@
+name: verify-live
+on:
+  workflow_dispatch:
+    inputs:
+      code:
+        description: "passcode"
+        required: true
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Verify
+        env:
+          CODE: ${{ inputs.code }}
+        run: |
+          set +e
+          U="https://dalili-hamozo28.vercel.app"
+          {
+            echo -n "/login -> "; curl -s -m 25 -o /dev/null -D - -H "Accept-Encoding: gzip" "$U/login" | grep -iE "^HTTP/|content-encoding" | tr '\n' ' '; echo
+            echo -n "POST /login -> "; curl -s -m 25 -c jar.txt -o /dev/null -w "HTTP:%{http_code} redirect:%{redirect_url}\n" "$U/login" -d "code=$CODE"
+            echo -n "/dashboard -> "; curl -s -m 25 -b jar.txt -o dash.html -w "HTTP:%{http_code} bytes:%{size_download}\n" "$U/dashboard"
+            echo -n "/api/status -> "; curl -s -m 25 "$U/api/status" | head -c 300; echo
+          } > res.txt 2>&1
+          cat res.txt
+          R="${{ github.repository }}"
+          BASE=$(gh api "repos/$R/git/ref/heads/main" --jq .object.sha)
+          gh api "repos/$R/git/ref/heads/verify-log" >/dev/null 2>&1 || gh api -X POST "repos/$R/git/refs" -f ref="refs/heads/verify-log" -f sha="$BASE" >/dev/null
+          gh api -X PUT "repos/$R/contents/result.txt" -f message="verify" -f content="$(base64 -w0 res.txt)" -f branch=verify-log >/dev/null 2>&1 || { SHA=$(gh api "repos/$R/contents/result.txt?ref=verify-log" --jq .sha); gh api -X PUT "repos/$R/contents/result.txt" -f message="verify2" -f content="$(base64 -w0 res.txt)" -f sha="$SHA" -f branch=verify-log >/dev/null; }
