@@ -1,19 +1,19 @@
 === GET /__debug ===
-{"detail":"Not Found"}
+
 === GET /api/index/__debug ===
-{"detail":"Not Found"}
+
 === GET /login (first 200) ===
-{"detail":"Not Found"}
+
 === GET /api/status ===
-{"detail":"Not Found"}
+
 === GET /manifest.webmanifest (first 150) ===
-{"detail":"Not Found"}
+
 === Vercel deployments (latest 5) ===
+dpl_FVaadK6qhiZxZGoPTfMsfAxWsRHe READY production dalili-4rxfne38a-hamozo28.vercel.app 1863660 🐛 إصلاح Vercel: وسيط إزالة بادئة /api/in
+dpl_AiSi4X8XBZ85LUMoaXK7xRnqLM6j READY production dalili-ga0jw04un-hamozo28.vercel.app 1863660 🐛 إصلاح Vercel: وسيط إزالة بادئة /api/in
+dpl_a2H9sTt9gm5PrmsC1oC386WeYR6q READY production dalili-b3zizmvkt-hamozo28.vercel.app 8357221 probe result
 dpl_FVmqQ3hTTorUhAXWk6BD7ufx9X9t READY production dalili-4l17gg665-hamozo28.vercel.app 788ef4f 🔎 probe: معلومات النشرات
 dpl_7inn4U6Tpw425sUyxxqkgNnV1mEJ READY production dalili-6adty0mfg-hamozo28.vercel.app 788ef4f 🔎 probe: معلومات النشرات
-dpl_4Q8XTfFmL3gvPDkeTwzAFqad1tnM READY production dalili-wmqmqr2yc-hamozo28.vercel.app b68a09d probe result
-dpl_4DtH6DHt2wzsHkSv8pufx1cTVBcz READY production dalili-mvuoa85mv-hamozo28.vercel.app 8569e40 🔎 probe: حفظ النتيجة في المستودع
-dpl_Aqvaao9UdSbBHawtuUScysBh3VXX READY production dalili-gukfxefbp-hamozo28.vercel.app 0d333d2 probe result
 === Current production deployment files (api/index.py check) ===
-dpl=dpl_FVmqQ3hTTorUhAXWk6BD7ufx9X9t
+dpl=dpl_FVaadK6qhiZxZGoPTfMsfAxWsRHe
 [{"name":"src","type":"directory","mode":16749,"children":[{"name":".env.example","type":"file","mode":33188,"uid":"1b7a1aaa8fee2c03985cc268632960d65ad2e9ec"},{"name":".github","type":"directory","mode":16749,"children":[{"name":"workflows","type":"directory","mode":16749,"children":[{"name":"build-desktop.yml","type":"file","mode":33188,"uid":"8223ff24b6bd3ccd50d1cb3d0b5a9bfd0727a499"},{"name":"c
