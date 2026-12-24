@@ -1,0 +1,21 @@
+name: probe-live
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe deployed URL
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          URL="https://dalili-dusky.vercel.app"
+          echo "=== GET / (headers) ==="; curl -s -D - -o /dev/null "$URL/" | head -20
+          echo "=== GET /login (first 300 bytes) ==="; curl -s "$URL/login" | head -c 300; echo
+          echo "=== GET /api/status ==="; curl -s -D - "$URL/api/status" | head -c 800; echo
+          echo "=== GET /api/status/ai ==="; curl -s "$URL/api/status/ai" | head -c 400; echo
+          echo "=== project protection settings ==="
+          curl -s -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v9/projects/prj_3IfiUiuaWZyvshxFLSxGf4iWfmAL" \
+            | python3 -c "import sys,json;d=json.load(sys.stdin);print({k:d.get(k) for k in ('name','ssoProtection','passwordProtection','targets','alias','productionDeployment')})"
