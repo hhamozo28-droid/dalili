@@ -43,6 +43,7 @@ ENV_KEYS = [
     "DATABASE_URL",
     "SECRET_KEY",
     "MASTER_PASSCODE",
+    "INITIAL_PASSCODE",
     "OWNER_PASSCODE",
     "GEMINI_API_KEY",
 ]
@@ -145,10 +146,10 @@ def set_env(token: str, project: dict, values: dict, dry_run: bool) -> int:
             shown = value if key in ("MASTER_PASSCODE", "OWNER_PASSCODE") else "***"
             print(f"   [dry-run] {key}={shown} → {','.join(TARGETS)}")
             continue
-        if key in existing:  # تحديث قيمة قائمة
+        if key in existing:  # تحديث قيمة قائمة — لا نرسل type (Vercel يرفض تغيير نوع متغيّر Sensitive)
             code, payload = _request(
                 "PATCH", f"/v9/projects/{pid}/env/{existing[key]}", token,
-                {"key": key, "value": value, "type": "encrypted", "target": TARGETS},
+                {"value": value, "target": TARGETS},
             )
         else:
             code, payload = _request(
