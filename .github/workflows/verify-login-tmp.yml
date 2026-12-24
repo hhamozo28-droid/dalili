@@ -7,20 +7,18 @@ jobs:
     steps:
       - name: Live login smoke (master code)
         run: |
-          set -e
           B=https://dalili-dusky.vercel.app
           echo "== /api/status (db) =="
           curl -s $B/api/status | python3 -c "import sys,json;d=json.load(sys.stdin);print(d['database'])"
           echo "== POST /login hamozo28 =="
           rm -f cj.txt
-          code=$(curl -s -o /dev/null -w "%{http_code} -> %{redirect_url}" -c cj.txt -X POST -d "code=hamozo28" $B/login)
-          echo "login: $code"
+          curl -s -o /dev/null -w "login: %{http_code} -> %{redirect_url}\n" -c cj.txt -X POST -d "code=hamozo28" $B/login
           echo "== GET /dashboard with cookie =="
-          curl -s -o /tmp/dash.html -w "dashboard HTTP %{http_code} bytes %{size_download}
-" -b cj.txt $B/dashboard
-          grep -o "لوحة" /tmp/dash.html | head -2 || true
+          curl -s -o dash.html -w "dashboard HTTP %{http_code} bytes %{size_download}\n" -b cj.txt $B/dashboard
+          grep -c "لوحة" dash.html || true
           echo "== owner-only page /passcodes =="
-          curl -s -o /dev/null -w "passcodes HTTP %{http_code}
-" -b cj.txt $B/passcodes
+          curl -s -o /dev/null -w "passcodes HTTP %{http_code}\n" -b cj.txt $B/passcodes
           echo "== wrong code =="
-          curl -s -X POST -d "code=wrong-code-xyz" $B/login | grep -o "رمز الدخول غير صحيح" | head -1
+          curl -s -X POST -d "code=wrong-code-xyz" $B/login | grep -o "غير صحيح" | head -1
+          echo "== anonymous /dashboard =="
+          curl -s -o /dev/null -w "anon dashboard: %{http_code} -> %{redirect_url}\n" $B/dashboard
