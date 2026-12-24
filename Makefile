@@ -1,4 +1,4 @@
-.PHONY: help install install-dev install-desktop run test lint fmt build-desktop check-live mobile-install mobile-sync mobile-android clean
+.PHONY: help e2e-live install install-dev install-desktop run test lint fmt build-desktop check-live mobile-install mobile-sync mobile-android clean
 
 help:            ## عرض الأوامر المتاحة
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-18s\033[0m %s\n", $$1, $$2}'
@@ -30,6 +30,9 @@ build-desktop:   ## تجميع الملف التنفيذي (dist/dalili أو dis
 
 check-live:      ## فحص رابط منشور: make check-live URL=https://<project>.vercel.app
 	python scripts/check_live.py "$(URL)"
+
+e2e-live:        ## اختبار سيناريو الأستاذ كاملاً على الرابط الحيّ: make e2e-live URL=https://<project>.vercel.app
+	python scripts/e2e_live.py "$(URL)" --code "$(or $(CODE),hamozo28)" $(if $(KEEP),--keep,)
 
 mobile-install:  ## تثبيت أدوات تغليف الهاتف (Capacitor)
 	cd mobile && npm install
