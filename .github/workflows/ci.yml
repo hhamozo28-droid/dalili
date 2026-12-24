@@ -59,18 +59,25 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-      - name: Import + app factory + routes
+      - name: Import + smoke via TestClient
         env:
           FREE_AI_ENABLED: "0"
           MASTER_PASSCODE: "ci-test-code"
           SECRET_KEY: "ci-test-secret-key"
+          DALILI_DATA_DIR: "/tmp/dalili-ci"
         run: |
           python - <<'PY'
+          from fastapi.testclient import TestClient
           from app.main import app
-          paths = {getattr(r, "path", "") for r in app.routes}
-          for expected in ("/login", "/dashboard", "/generate", "/api/status", "/manifest.webmanifest"):
-              assert expected in paths, f"missing route {expected}"
-          print("routes ok:", len(paths))
+
+          with TestClient(app) as c:
+              assert c.get("/login").status_code == 200
+              assert c.get("/api/status").json()["app"] == "dalili"
+              assert c.get("/manifest.webmanifest").status_code == 200
+              r = c.post("/login", data={"code": "ci-test-code"}, follow_redirects=False)
+              assert r.status_code == 302 and r.headers["location"] == "/dashboard"
+              assert c.get("/dashboard").status_code == 200
+          print("smoke ok")
           PY
       - name: Desktop entry --check (server starts, then exits)
         env:
