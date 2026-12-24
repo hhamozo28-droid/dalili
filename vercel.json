@@ -3,13 +3,15 @@
   "version": 2,
   "functions": {
     "api/index.py": {
-      "runtime": "python3.12",
       "includeFiles": "app/**",
       "maxDuration": 60,
       "memory": 1024
     }
   },
   "rewrites": [
-    { "source": "/(.*)", "destination": "/api/index" }
+    {
+      "source": "/(.*)",
+      "destination": "/api/index"
+    }
   ]
 }

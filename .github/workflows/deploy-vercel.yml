@@ -54,14 +54,38 @@ jobs:
             echo "$URL"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Smoke check (published URL)
-        if: env.VERCEL_TOKEN != '' && steps.deploy.outputs.url != ''
+      - name: Unprotect project (disable Deployment Protection) + list domains
+        if: env.VERCEL_TOKEN != ''
         run: |
-          URL="${{ steps.deploy.outputs.url }}"
+          python3 -m pip install --quiet requests >/dev/null 2>&1 || true
+          PROJ=$(curl -s -H "Authorization: Bearer $VERCEL_TOKEN" https://api.vercel.com/v9/projects/dalili)
+          echo "$PROJ" | python3 -c "import sys,json;d=json.load(sys.stdin);print('project id:',d.get('id'));print('domains:',[a.get('domain') for a in (d.get('alias') or [])])"
+          ID=$(echo "$PROJ" | python3 -c "import sys,json;print(json.load(sys.stdin).get('id',''))")
+          if [ -n "$ID" ]; then
+            curl -s -X PATCH -H "Authorization: Bearer $VERCEL_TOKEN" -H "Content-Type: application/json" \
+              -d '{"ssoProtection":null,"passwordProtection":null}' \
+              "https://api.vercel.com/v9/projects/$ID" | head -c 300; echo
+          fi
+          DOMAIN=$(echo "$PROJ" | python3 -c "import sys,json;d=json.load(sys.stdin);a=d.get('alias') or [];print(a[0].get('domain','') if a else '')")
+          echo "PROD_DOMAIN=$DOMAIN" >> "$GITHUB_ENV"
+
+      - name: Smoke check (published URL)
+        if: env.VERCEL_TOKEN != ''
+        run: |
+          URL="${PROD_DOMAIN:+https://$PROD_DOMAIN}"
+          [ -z "$URL" ] && URL="${{ steps.deploy.outputs.url }}"
+          echo "Checking $URL"
           for i in 1 2 3 4 5 6; do
             code=$(curl -s -o /dev/null -w "%{http_code}" -L "$URL/login" || true)
             echo "attempt $i: $URL/login -> $code"
             [ "$code" = "200" ] && break
             sleep 5
           done
-          curl -s "$URL/api/status" | head -c 500; echo
+          echo "--- /api/status ---"
+          curl -s -L "$URL/api/status" | head -c 600; echo
+          {
+            echo "### 🚀 رابط التطبيق"
+            echo ""
+            echo "- Production: $URL"
+            echo "- Deployment: ${{ steps.deploy.outputs.url }}"
+          } >> "$GITHUB_STEP_SUMMARY"
