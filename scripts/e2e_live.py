@@ -58,17 +58,26 @@ class Checker:
         return 0
 
 
-def _req(method: str, url: str, retries: int = 3, **kw):
-    """طلب مع إعادة محاولة قصيرة عند أخطاء الشبكة"""
-    timeout = kw.pop("timeout", 95)
+def _send(session, method: str, url: str, retries: int = 3, timeout: int = 95, **kw):
+    """طلب مع إعادة محاولة قصيرة عند أخطاء الشبكة (يحافظ على كوكي الجلسة)"""
     last: Exception | None = None
     for attempt in range(retries):
         try:
-            return requests.request(method, url, timeout=timeout, **kw)
+            return session.request(method, url, timeout=timeout, **kw)
         except requests.RequestException as e:  # pragma: no cover - شبكة
             last = e
             time.sleep(2 * (attempt + 1))
     raise last  # type: ignore[misc]
+
+
+def _req(method: str, url: str, **kw):
+    """طلب بدون جلسة (زائر)"""
+    return _send(requests, method, url, **kw)
+
+
+def _s(session, method: str, url: str, **kw):
+    """طلب بجلسة (يحفظ الكوكي بين الطلبات)"""
+    return _send(session, method, url, **kw)
 
 
 def _text_height(html: str) -> int:
@@ -131,10 +140,10 @@ def main() -> int:
     # ── 3) دخول المالك (الرمز الدائم) ───────────────────────────────────
     print("\n③ دخول صاحب الرمز الرئيسي (دائم، ليس لمرّة واحدة)")
     owner = requests.Session()
-    r = _req("POST", f"{base}/login", data={"code": args.code}, allow_redirects=False)
+    r = _s(owner, "POST", f"{base}/login", data={"code": args.code}, allow_redirects=False)
     c.check(r.status_code == 302 and r.headers.get("location") == "/dashboard",
             f"POST /login بالرمز {args.code}", f"HTTP {r.status_code} → {r.headers.get('location')}")
-    dash = _req("GET", f"{base}/dashboard", cookies=owner.cookies)
+    dash = _s(owner, "GET", f"{base}/dashboard")
     c.check(dash.status_code == 200 and "لوحة الأساتذة" in dash.text,
             "لوحة الأساتذة معروضة بعد الدخول", f"HTTP {dash.status_code} — {len(dash.text)} بايت")
 
@@ -187,7 +196,7 @@ def main() -> int:
 
     # ── 6) التخزين والعرض في المجلدين المنفصلين ─────────────────────────
     print("\n⑥ التخزين والعرض في لوحة التحكم (مجلدان منفصلان)")
-    dash2 = _req("GET", f"{base}/dashboard", cookies=owner.cookies)
+    dash2 = _s(owner, "GET", f"{base}/dashboard")
     html = dash2.text
     after_guides = int(GUIDE_SECTION_RE.search(html).group(1)) if GUIDE_SECTION_RE.search(html) else -1
     after_lessons = int(LESSON_SECTION_RE.search(html).group(1)) if LESSON_SECTION_RE.search(html) else -1
@@ -206,14 +215,14 @@ def main() -> int:
 
     # ── 7) صفحة العرض ───────────────────────────────────────────────────
     print("\n⑦ عرض المحتوى المُولَّد")
-    vg = _req("GET", f"{base}/view/guide/{guide_id}", cookies=owner.cookies)
+    vg = _s(owner, "GET", f"{base}/view/guide/{guide_id}")
     h2g, h3g = vg.text.count("<h2"), vg.text.count("<h3")
     text_len_g = _text_height(vg.text)
     c.check(vg.status_code == 200 and h2g >= 3 and text_len_g > 3000,
             "صفحة الدليل تُعرض بمحتوى كامل", f"HTTP {vg.status_code} — h2={h2g}, h3={h3g}, نص≈{text_len_g} حرفاً")
     c.check(args.subject in vg.text, "المحتوى مرتبط بالمادة المطلوبة", args.subject)
 
-    vl = _req("GET", f"{base}/view/lesson/{lesson_id}", cookies=owner.cookies)
+    vl = _s(owner, "GET", f"{base}/view/lesson/{lesson_id}")
     h2l, h3l = vl.text.count("<h2"), vl.text.count("<h3")
     text_len_l = _text_height(vl.text)
     c.check(vl.status_code == 200 and h3l >= 4 and text_len_l > 1000,
@@ -222,27 +231,27 @@ def main() -> int:
 
     # ── 8) الرموز: المالك وحده يولّدها، ولمرّة واحدة ─────────────────────
     print("\n⑧ رموز الأساتذة: المالك وحده يولّدها + لمرّة واحدة")
-    r = _req("POST", f"{base}/passcode/new", cookies=owner.cookies, allow_redirects=False)
+    r = _s(owner, "POST", f"{base}/passcode/new", allow_redirects=False)
     loc = r.headers.get("location", "")
     new_code = parse_qs(urlparse(loc).query).get("newcode", [""])[0]
     c.check(r.status_code == 302 and len(new_code) >= 8,
             "المالك (hamozo28) أنشأ رمزاً جديداً من /passcode/new", f"رمز بطول {len(new_code)}")
-    codes_page = _req("GET", f"{base}/passcodes", cookies=owner.cookies)
+    codes_page = _s(owner, "GET", f"{base}/passcodes")
     c.check(codes_page.status_code == 200 and new_code in codes_page.text,
             "الرمز الجديد يظهر في صفحة /passcodes للمالك")
 
     # أستاذ عادي: يدخل بالرمز لمرّة واحدة ثم يُمنع من توليد الرموز
     teacher = requests.Session()
-    r = _req("POST", f"{base}/login", data={"code": new_code}, allow_redirects=False)
+    r = _s(teacher, "POST", f"{base}/login", data={"code": new_code}, allow_redirects=False)
     c.check(r.status_code == 302 and r.headers.get("location") == "/dashboard",
             "أستاذ عادي دخل برمزه لمرّة واحدة", f"HTTP {r.status_code}")
-    tdash = _req("GET", f"{base}/dashboard", cookies=teacher.cookies)
+    tdash = _s(teacher, "GET", f"{base}/dashboard")
     c.check("+ إنشاء رمز دخول" not in tdash.text and "فقط صاحب الرمز الرئيسي" in tdash.text,
             "لوحة الأستاذ العادي لا تُظهر زرّ إنشاء الرموز")
-    r = _req("POST", f"{base}/passcode/new", cookies=teacher.cookies, allow_redirects=False)
+    r = _s(teacher, "POST", f"{base}/passcode/new", allow_redirects=False)
     c.check(r.status_code == 302 and r.headers.get("location") == "/dashboard?err=notmaster",
             "الأستاذ العادي يُمنع من POST /passcode/new", f"→ {r.headers.get('location')}")
-    r = _req("GET", f"{base}/passcodes", cookies=teacher.cookies, allow_redirects=False)
+    r = _s(teacher, "GET", f"{base}/passcodes", allow_redirects=False)
     c.check(r.status_code == 302 and r.headers.get("location") == "/dashboard?err=notmaster",
             "الأستاذ العادي يُمنع من /passcodes", f"→ {r.headers.get('location')}")
 
@@ -253,8 +262,8 @@ def main() -> int:
     if not args.keep:
         print("\n⑨ تنظيف المحتوى التجريبي")
         for kind, item_id in (("guide", guide_id), ("lesson", lesson_id)):
-            r = _req("POST", f"{base}/delete/{kind}/{item_id}", cookies=owner.cookies, allow_redirects=False)
-            gone = _req("GET", f"{base}/view/{kind}/{item_id}", cookies=owner.cookies)
+            r = _s(owner, "POST", f"{base}/delete/{kind}/{item_id}", allow_redirects=False)
+            gone = _s(owner, "GET", f"{base}/view/{kind}/{item_id}")
             c.check(r.status_code == 302 and gone.status_code == 404,
                     f"حُذف {kind}#{item_id} بعد الاختبار", f"view → HTTP {gone.status_code}")
     else:
