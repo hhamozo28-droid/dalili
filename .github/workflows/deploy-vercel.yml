@@ -31,12 +31,37 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Pull / Build / Deploy (production)
+      - name: Verify token (Vercel API)
+        if: env.VERCEL_TOKEN != ''
+        run: |
+          code=$(curl -s -o user.json -w "%{http_code}" -H "Authorization: Bearer $VERCEL_TOKEN" https://api.vercel.com/v2/user)
+          echo "Vercel auth HTTP $code"
+          head -c 300 user.json; echo
+          if [ "$code" != "200" ]; then echo "::error::VERCEL_TOKEN rejected by Vercel (HTTP $code)"; exit 1; fi
+
+      - name: Deploy to production
+        id: deploy
         if: env.VERCEL_TOKEN != ''
         run: |
           npm i -g vercel@latest
-          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-          vercel build --prod --token="$VERCEL_TOKEN"
-          URL=$(vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN")
-          echo "✅ Deployed: $URL"
-          echo "### 🚀 Vercel deployment: $URL" >> "$GITHUB_STEP_SUMMARY"
+          vercel deploy --prod --yes --token="$VERCEL_TOKEN" | tee deploy.log
+          URL=$(grep -oE 'https://[a-zA-Z0-9.-]+\.vercel\.app' deploy.log | tail -1)
+          echo "Deployed URL: $URL"
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+          {
+            echo "### 🚀 Vercel deployment"
+            echo ""
+            echo "$URL"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Smoke check (published URL)
+        if: env.VERCEL_TOKEN != '' && steps.deploy.outputs.url != ''
+        run: |
+          URL="${{ steps.deploy.outputs.url }}"
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" -L "$URL/login" || true)
+            echo "attempt $i: $URL/login -> $code"
+            [ "$code" = "200" ] && break
+            sleep 5
+          done
+          curl -s "$URL/api/status" | head -c 500; echo
