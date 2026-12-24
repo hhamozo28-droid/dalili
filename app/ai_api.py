@@ -71,7 +71,8 @@ def ai_status() -> dict:
         "chain": provider_chain(),
         "gemini": {
             "configured": bool(key),
-            "key_preview": (key[:6] + "…" + key[-4:]) if len(key) > 12 else ("مضبوط" if key else ""),
+            # لا نكشف أي جزء من المفتاح في واجهة عامة — نُظهر حالة الضبط فقط
+            "key_preview": "مضبوط" if key else "",
             "model": model_name(),
             "endpoint": GEMINI_URL,
             "last_error": last_error(),
