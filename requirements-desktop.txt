@@ -1,4 +1,4 @@
 # متطلبات بناء تطبيق الحاسوب (نافذة أصلية + ملف تنفيذي واحد)
 # ثبّتها بعد requirements.txt:  pip install -r requirements-desktop.txt
-pywebview>=5.0
-pyinstaller>=6.0
+pywebview>=5.4
+pyinstaller>=6.11

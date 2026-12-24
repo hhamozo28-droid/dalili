@@ -744,3 +744,86 @@ body {
 @supports (padding: env(safe-area-inset-bottom)) {
     .footer { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 }
+
+/* =====================================================================
+   تحسينات واجهة الأستاذ على الهاتف (PWA / RTL) — 2026
+   الهدف: أهداف لمس أكبر، قراءة أوضح، لا تكبير تلقائي للحقول،
+   تمرير أفقي للمحتوى العريض، واحترام المنطقة الآمنة (notch).
+   ===================================================================== */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+    text-rendering: optimizeLegibility;
+}
+
+/* أهداف لمس مريحة (≥ 44px) لكل العناصر التفاعلية */
+.btn, .nav-link, .menu-toggle, .list-arrow, select, input[type="text"], input[type="file"] {
+    min-height: 44px;
+}
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+
+/* الحقول: 16px يمنع التكبير التلقائي في iOS عند التركيز */
+input, select, textarea, button { font-size: 16px; font-family: inherit; }
+select, input[type="text"] { width: 100%; padding: 12px 14px; border-radius: 12px; }
+input[type="text"]:focus-visible, select:focus-visible, .btn:focus-visible, .nav-link:focus-visible {
+    outline: 3px solid var(--primary-light, #93c5fd);
+    outline-offset: 2px;
+}
+
+/* ترويسة لاصقة مع احترام المنطقة الآمنة أعلى الشاشة */
+.header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    padding-top: env(safe-area-inset-top, 0px);
+    backdrop-filter: saturate(1.2) blur(8px);
+}
+
+/* المحتوى العريض (جداول/أكواد/صور) يتمرّر أفقياً بدل كسر التصميم */
+.content-body, .guide-full, .lesson-full { overflow-wrap: anywhere; }
+.content-body table, .guide-full table { display: block; overflow-x: auto; max-width: 100%; }
+.content-body img, .guide-full img { max-width: 100%; height: auto; }
+.guide-full, .lesson-full { line-height: 1.9; }
+
+/* الهاتف: تخطيط عمودي مريح + أزرار بعرض كامل */
+@media (max-width: 600px) {
+    .container { padding-inline: 14px; }
+    .main-content { padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px)); }
+    .content-grid { grid-template-columns: 1fr !important; }
+    .card-actions { flex-wrap: wrap; }
+    .card-actions .btn { flex: 1 1 auto; min-width: 120px; }
+    .gen-form .btn-block, .upload-form .btn-block { width: 100%; }
+    .gen-row { gap: 10px; }
+    .nav-link { padding: 14px 16px; border-radius: 10px; }
+    .nav.open { border-radius: 0 0 16px 16px; }
+    .menu-toggle { font-size: 26px; padding: 8px 12px; }
+    .page-title { font-size: 20px; line-height: 1.4; }
+    .section { padding: 16px 14px; }
+    .stats-bar { gap: 10px; }
+    .stat-card { padding: 14px; }
+    .alert { padding: 12px 14px; font-size: 15px; }
+    .guide-full .worksheet, .guide-full .case, .guide-full .skill-card { padding: 14px 14px; margin: 14px 0; }
+    .guide-full h2 { font-size: 20px; }
+    .guide-full h3 { font-size: 17px; }
+    .login-card { padding: 28px 18px; border-radius: 18px; }
+    .passcode-box { padding: 16px; }
+}
+
+/* شاشات صغيرة جداً */
+@media (max-width: 360px) {
+    .logo-text { font-size: 18px; }
+    .page-title { font-size: 18px; }
+    .card-title { font-size: 16px; }
+}
+
+/* احترام تقليل الحركة */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+}
+
+/* أجهزة تعمل باللمس: مساحة نقر أوسع لأزرار القوائم الصغيرة */
+@media (hover: none) and (pointer: coarse) {
+    .btn-small { min-height: 44px; padding-inline: 16px; }
+    .card { -webkit-tap-highlight-color: transparent; }
+}

@@ -14,7 +14,7 @@ def is_master(request: Request) -> bool:
 
 
 def is_owner(request: Request) -> bool:
-    """هل صاحب الجلسة هو صاحب الرمز الرئيسي hamozo28 (وحده ينشئ رموزاً)؟"""
+    """هل صاحب الجلسة هو صاحب الرمز الرئيسي (وحده ينشئ رموزاً جديدة)؟"""
     return bool(request.session.get("is_owner"))
 
 

@@ -3,7 +3,7 @@
    - صفحات المحتوى (الدليل/الدروس) تُطلب من الشبكة أولاً ثم من الذاكرة المؤقتة
    - لا يخزّن أي طلبات POST (التوليد/الدخول) ولا أي محتوى خاص إلا بعد فتحه
 */
-const CACHE_VERSION = "dalili-v1";
+const CACHE_VERSION = "dalili-v2";
 const APP_SHELL = [
   "/static/css/style.css",
   "/static/js/main.js",

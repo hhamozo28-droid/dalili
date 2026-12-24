@@ -3,12 +3,14 @@
 فحص رابط منشور (Vercel / أي استضافة) — تشخيص «الرابط المباشر لا يعمل»
 
 الاستعمال:
-    python scripts/check_live.py https://<project>.vercel.app
+    python scripts/check_live.py https://<project>.vercel.app [رمز-الدخول]
+    MASTER_PASSCODE=... python scripts/check_live.py https://<project>.vercel.app
 
 يختبر: الصفحة الرئيسية، /login، /manifest.webmanifest، /sw.js، /api/status،
-/api/status/ai، ثم يحاول الدخول بالرمز الرئيسي hamozo28 والوصول إلى /dashboard.
-ويطبع سبباً محتملاً لكل فشل.
+/api/status/ai، ثم يحاول الدخول بالرمز الرئيسي (من الوسيط الثاني أو البيئة)
+والوصول إلى /dashboard. ويطبع سبباً محتملاً لكل فشل.
 """
+import os
 import sys
 
 import requests
@@ -16,7 +18,7 @@ import requests
 OK, NO, WARN = "✅", "❌", "⚠️"
 
 
-def check(base: str) -> int:
+def check(base: str, passcode: str = "") -> int:
     base = base.rstrip("/")
     print(f"\n🔎 فحص الرابط: {base}\n" + "─" * 50)
     s = requests.Session()
@@ -80,23 +82,26 @@ def check(base: str) -> int:
         except ValueError:
             pass
 
-    # دخول + لوحة
-    try:
-        r = s.post(base + "/login", data={"code": "hamozo28"}, timeout=25, allow_redirects=False)
-        if r.status_code == 302 and r.headers.get("location") == "/dashboard":
-            print(f"{OK} POST /login — الدخول بالرمز الرئيسي ناجح")
-            d = s.get(base + "/dashboard", timeout=25, allow_redirects=False)
-            if d.status_code == 200:
-                print(f"{OK} GET /dashboard — لوحة الأساتذة تظهر")
+    # دخول + لوحة (يتطلّب رمزاً رئيسياً — لا رمز مضمّن في الكود)
+    if not passcode:
+        print(f"{WARN} لم يُمرَّر رمز دخول (MASTER_PASSCODE) — تخطّي فحص الدخول و/dashboard")
+    else:
+        try:
+            r = s.post(base + "/login", data={"code": passcode}, timeout=25, allow_redirects=False)
+            if r.status_code == 302 and r.headers.get("location") == "/dashboard":
+                print(f"{OK} POST /login — الدخول بالرمز الرئيسي ناجح")
+                d = s.get(base + "/dashboard", timeout=25, allow_redirects=False)
+                if d.status_code == 200:
+                    print(f"{OK} GET /dashboard — لوحة الأساتذة تظهر")
+                else:
+                    failures += 1
+                    print(f"{NO} GET /dashboard — HTTP {d.status_code} (الجلسة/الكوكي لا تعمل → تحقّق من SECRET_KEY)")
             else:
                 failures += 1
-                print(f"{NO} GET /dashboard — HTTP {d.status_code} (الجلسة/الكوكي لا تعمل → تحقّق من SECRET_KEY)")
-        else:
+                print(f"{NO} POST /login — HTTP {r.status_code} (رمز غير مقبول؟ تحقّق من MASTER_PASSCODE في بيئة الخادم)")
+        except requests.RequestException as e:
             failures += 1
-            print(f"{NO} POST /login — HTTP {r.status_code} (تعذّر الدخول)")
-    except requests.RequestException as e:
-        failures += 1
-        print(f"{NO} POST /login — {type(e).__name__}")
+            print(f"{NO} POST /login — {type(e).__name__}")
 
     print("─" * 50)
     print(f"{OK} الرابط يعمل" if failures == 0 else f"{NO} عدد المشاكل: {failures}")
@@ -105,6 +110,7 @@ def check(base: str) -> int:
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        print("الاستعمال: python scripts/check_live.py https://<project>.vercel.app")
+        print("الاستعمال: python scripts/check_live.py https://<project>.vercel.app [رمز-الدخول]")
         sys.exit(2)
-    sys.exit(check(sys.argv[1]))
+    code = sys.argv[2] if len(sys.argv) > 2 else os.environ.get("MASTER_PASSCODE", "")
+    sys.exit(check(sys.argv[1], code))

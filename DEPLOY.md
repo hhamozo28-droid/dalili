@@ -12,7 +12,8 @@
 | `GITHUB_TOKEN` | توكن GitHub (اختياري لكن مُستحسن) | يفعّل **GitHub Models** — ذكاء اصطناعي مجاني بدون مفتاح AI |
 | `GEMINI_API_KEY` | مفتاح مجاني من [aistudio.google.com](https://aistudio.google.com/app/apikey) | اختياري تماماً |
 | `SECRET_KEY` | سلسلة عشوائية طويلة | مثال: `python -c "import secrets;print(secrets.token_urlsafe(32))"` |
-| `MASTER_PASSCODE` | اختياري — `hamozo28` يعمل دائماً بدون هذا المتغيّر | يمكن إضافة رموز رئيسية أخرى مفصولة بفاصلة |
+| `MASTER_PASSCODE` | **إلزامي** — رمزك الرئيسي الدائم (مفصول بفاصلة إن أردت أكثر من رمز) | لا يوجد أي رمز مضمّن في الكود |
+| `OWNER_PASSCODE` | اختياري | يحدّد من يستطيع إنشاء رموز جديدة (افتراضياً: كل الرموز الرئيسية) |
 
 ### الذكاء الاصطناعي — بدون أي مفتاح إلزامي
 سلسلة المزوّدين تلقائياً: `gemini` (إن وُجد مفتاح) → `github` (إن وُجد `GITHUB_TOKEN`) →
@@ -29,7 +30,7 @@
 - `https://<مشروعك>.vercel.app/api/status` → يجب أن يظهر:
   `"database": {"backend": "postgresql", "connected": true}` و `"ai": {"configured": true, ...}`
 - `https://<مشروعك>.vercel.app/api/status/ai` → فحص حقيقي لـ Gemini (`{"ok": true}`)
-- الدخول بـ `hamozo28` → لوحة الأساتذة.
+- الدخول بالرمز الرئيسي المضبوط في `MASTER_PASSCODE` → لوحة الأساتذة.
 
 ## 3) لماذا لا أستطيع النشر مباشرة من بيئة العمل؟
 
@@ -43,7 +44,7 @@ app/main.py         # نقطة الدخول (app = create_app()) — Vercel يد
 vercel.json         # تضمين app/** + maxDuration 60s (بلا rewrites: المسار الأصلي يصل كما هو)
 app/database.py     # sqlite محلي / postgresql+psycopg على Vercel (NullPool + sslmode=require)
 app/ai_api.py       # Gemini (مفتاح يُقرأ عند الطلب، نموذج gemini-3.8-flash، فحص اتصال)
-app/core/config.py  # الرمز الرئيسي الدائم hamozo28    |  app/routers/api.py  # /api/status
+app/core/config.py  # الرموز/المفاتيح من البيئة فقط    |  app/routers/api.py  # /api/status
 scripts/check_connections.py   # فحص محلي للاتصالات الثلاثة
 ```
 
@@ -93,7 +94,7 @@ python scripts/check_live.py https://<project>.vercel.app
 - المحتوى يُخزَّن في قاعدة البيانات تحت `subject_id` (مجلد «دليل المتربص» أو «الدروس»)
   ويُعرض في `/dashboard` و`/view/guide/{id}` و`/view/lesson/{id}`.
 - **رمز الدخول مرة واحدة**: كل رمز عادي يُستهلك عند أول دخول ناجح (`used=True`)؛
-  الرمز الرئيسي `hamozo28` دائم ولا يُستهلك، وهو وحده ينشئ رموزاً جديدة (`/passcode/new`).
+  الرمز الرئيسي (`MASTER_PASSCODE`) دائم ولا يُستهلك، وهو وحده ينشئ رموزاً جديدة (`/passcode/new`).
 
 ## 7) الرابط المباشر (مُتحقَّق منه)
 
@@ -102,7 +103,7 @@ python scripts/check_live.py https://<project>.vercel.app
 | المسار | النتيجة |
 | --- | --- |
 | `/login` | 200 (صفحة الدخول العربية RTL) |
-| `POST /login` بالرمز `hamozo28` | 302 → `/dashboard` |
+| `POST /login` بالرمز الرئيسي (`MASTER_PASSCODE`) | 302 → `/dashboard` |
 | `/dashboard` | 200 مع «مجلد الدليل» و«مجلد الدروس» |
 | `/manifest.webmanifest` · `/sw.js` · `/static/*` | 200 (PWA كامل) |
 | `/api/status` | `{"database":{"backend":"postgresql","connected":true},"ai":{"provider":"gemini",...}}` |

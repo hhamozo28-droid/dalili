@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
-from ..core.config import OWNER_CODE, master_codes, templates
+from ..core.config import master_codes, owner_codes, templates
 from ..core.security import is_logged_in, is_owner, login_required_redirect, owner_required_redirect
 from ..models import Passcode, get_db
 
@@ -29,7 +29,7 @@ def login(request: Request, code: str = Form(...), db: Session = Depends(get_db)
     if code and code in master_codes():
         request.session["logged_in"] = True
         request.session["is_master"] = True
-        request.session["is_owner"] = (code == OWNER_CODE)
+        request.session["is_owner"] = (code in owner_codes())
         return RedirectResponse("/dashboard", status_code=302)
 
     # الرمز العادي (مرة واحدة)
@@ -58,7 +58,7 @@ def logout(request: Request):
 
 @router.post("/passcode/new")
 def new_passcode(request: Request, db: Session = Depends(get_db)):
-    """إنشاء رمز دخول جديد — فقط لصاحب الرمز hamozo28"""
+    """إنشاء رمز دخول جديد — فقط لصاحب الرمز الرئيسي (OWNER_PASSCODE / MASTER_PASSCODE)"""
     if not is_logged_in(request):
         return login_required_redirect()
     if not is_owner(request):
@@ -71,7 +71,7 @@ def new_passcode(request: Request, db: Session = Depends(get_db)):
 
 @router.get("/passcodes", response_class=HTMLResponse)
 def list_passcodes(request: Request, db: Session = Depends(get_db)):
-    """عرض رموز الدخول غير المستخدمة — فقط لصاحب الرمز hamozo28"""
+    """عرض رموز الدخول غير المستخدمة — فقط لصاحب الرمز الرئيسي"""
     if not is_logged_in(request):
         return login_required_redirect()
     if not is_owner(request):

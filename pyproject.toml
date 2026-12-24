@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "dalili"
-version = "2.1.0"
+version = "2.2.0"
 description = "dalili — تطبيق تعليمي للأساتذة (التكوين المهني): دليل المتربص + الدروس"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -34,8 +34,8 @@ dev = [
 ]
 # بناء تطبيق الحاسوب (نافذة أصلية + ملف تنفيذي واحد)
 desktop = [
-    "pywebview>=5.3",
-    "pyinstaller>=6.10",
+    "pywebview>=5.4",
+    "pyinstaller>=6.11",
 ]
 
 # ملاحظة: requirements.txt / requirements-dev.txt / requirements-desktop.txt

@@ -17,6 +17,7 @@ dalili — تشغيل التطبيق كبرنامج حاسوب مكتبي (نا�
 """
 import argparse
 import os
+import secrets
 import socket
 import sys
 import threading
@@ -54,6 +55,39 @@ def _ensure_paths() -> None:
             sys.path.insert(0, base)
 
 
+def _read_or_create(path: str, factory) -> str:
+    """قراءة قيمة من ملف (أو إنشائه بأذونات 0600) — لتخزين أسرار محلية بدون كتابتها في الكود"""
+    if not os.path.exists(path):
+        value = factory()
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(value)
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
+    with open(path, encoding="utf-8") as f:
+        return f.read().strip()
+
+
+def _bootstrap_local_secrets() -> None:
+    """
+    نسخة الحاسوب تعمل محلياً بدون Vercel: نولّد مرّة واحدة (ونحفظ في مجلد بيانات
+    المستخدم) مفتاح الجلسات ورمز الدخول الرئيسي — لا أسرار مضمّنة في الكود.
+    """
+    if os.environ.get("MASTER_PASSCODE") and os.environ.get("SECRET_KEY"):
+        return
+    from app.database import data_dir
+
+    folder = data_dir()
+    secret_file = os.path.join(folder, "secret.key")
+    code_file = os.path.join(folder, "master_passcode.txt")
+    os.environ.setdefault("SECRET_KEY", _read_or_create(secret_file, lambda: secrets.token_urlsafe(32)))
+    code = _read_or_create(code_file, lambda: secrets.token_urlsafe(9))
+    os.environ.setdefault("MASTER_PASSCODE", code)
+    print(f"🔑 رمز الدخول الرئيسي المحلي: {code}")
+    print(f"   (محفوظ في: {code_file} — يمكن تغييره أو ضبط MASTER_PASSCODE في البيئة)")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="dalili — تطبيق الحاسوب")
     parser.add_argument("--host", default="127.0.0.1")
@@ -64,6 +98,7 @@ def main() -> int:
 
     _ensure_paths()
     os.environ.setdefault("DALILI_DESKTOP", "1")
+    _bootstrap_local_secrets()
 
     port = args.port or _free_port()
     host = args.host

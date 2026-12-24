@@ -24,6 +24,9 @@ os.environ["FREE_AI_ENABLED"] = "0"
 os.environ["GEMINI_API_KEY"] = ""
 os.environ.pop("GITHUB_TOKEN", None)
 os.environ.setdefault("SECRET_KEY", "test-secret-key")
+# الرمز الرئيسي لم يعد مضمّناً في الكود — يُضبط عبر البيئة
+os.environ["MASTER_PASSCODE"] = "hamozo28"
+os.environ.pop("OWNER_PASSCODE", None)
 
 from fastapi.testclient import TestClient  # noqa: E402
 

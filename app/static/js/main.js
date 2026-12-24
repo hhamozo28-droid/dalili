@@ -4,8 +4,10 @@ document.addEventListener("DOMContentLoaded", function () {
     var toggle = document.querySelector(".menu-toggle");
     var nav = document.querySelector(".nav");
     if (toggle && nav) {
+        toggle.setAttribute("aria-expanded", "false");
         toggle.addEventListener("click", function () {
-            nav.classList.toggle("open");
+            var open = nav.classList.toggle("open");
+            toggle.setAttribute("aria-expanded", open ? "true" : "false");
         });
     }
 
@@ -74,6 +76,17 @@ document.addEventListener("DOMContentLoaded", function () {
             genBtn.textContent = "⏳ جارٍ التوليد… قد يستغرق حتى دقيقة";
         });
     }
+
+    // مؤشر أثناء استخراج/توليد من الملف المرفوع
+    document.querySelectorAll(".upload-form").forEach(function (form) {
+        form.addEventListener("submit", function () {
+            var submit = form.querySelector(".submit-btn");
+            if (submit) {
+                submit.classList.add("loading");
+                submit.textContent = "⏳ جارٍ التحليل… قد يستغرق حتى دقيقة";
+            }
+        });
+    });
 
     // عرض اسم الملف عند الرفع (يدعم عدة نماذج: دليل + درس)
     document.querySelectorAll(".upload-form").forEach(function (form) {

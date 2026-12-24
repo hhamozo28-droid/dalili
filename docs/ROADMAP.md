@@ -13,6 +13,15 @@
 - [x] CI: `.github/workflows/ci.yml` (ruff + pytest)
 - [x] تصحيح `requirements-dev.txt` (httpx + ruff)
 
+## ✅ المرحلة 1.5 — تحسين ما بعد النشر (منجزة)
+
+- [x] إزالة كل الأسرار من الكود: `MASTER_PASSCODE` / `OWNER_PASSCODE` / `SECRET_KEY` من البيئة فقط (+ حارس اختبار يمنع الانحدار)
+- [x] نسخة الحاسوب تولّد أسرارها المحلية في مجلد بيانات المستخدم (0600)
+- [x] ضغط gzip + ترويسات تخزين الأصول + فهارس قاعدة البيانات + `joinedload/selectinload` + تخزين مؤقّت للتخصصات
+- [x] تحسين واجهة الأستاذ على الهاتف (أهداف لمس 44px، حقول 16px بلا تكبير، ترويسة لاصقة، تمرير أفقي، safe-area)
+- [x] تغليف الهاتف: `mobile/` (Capacitor 7) + توثيق TWA/Bubblewrap — `docs/PACKAGING.md`
+- [x] CI: مصفوفة Python 3.11/3.12/3.13 + lint + smoke + فحص مدخل الحاسوب
+
 ## 🔜 المرحلة 2 — الصلابة والجودة
 
 - [ ] اختبارات إضافية: `generate/upload-file` (PDF/DOCX/TXT + fallback regex)، `/generate/confirm/*`، `/generate/subject/*`

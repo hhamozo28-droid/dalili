@@ -92,8 +92,31 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
 
+# فهارس الأداء — تُنشأ على القواعد الموجودة (SQLite و PostgreSQL) بأمان
+INDEXES = [
+    ("ix_subjects_specialization_id", "subjects", "specialization_id"),
+    ("ix_guides_subject_id", "guides", "subject_id"),
+    ("ix_lessons_subject_id", "lessons", "subject_id"),
+    ("ix_guides_created_at", "guides", "created_at"),
+    ("ix_lessons_created_at", "lessons", "created_at"),
+    ("ix_passcodes_used", "passcodes", "used"),
+]
+
+
+def ensure_indexes():
+    """إنشاء فهارس الأداء إن لم تكن موجودة (idempotent)"""
+    from sqlalchemy import text
+    for name, table, column in INDEXES:
+        try:
+            with engine.connect() as conn:
+                conn.execute(text(f"CREATE INDEX IF NOT EXISTS {name} ON {table} ({column})"))
+                conn.commit()
+        except Exception:
+            pass
+
+
 def run_migrations():
-    """إضافة columns جديدة للجداول الموجودة"""
+    """إضافة columns جديدة للجداول الموجودة + فهارس الأداء"""
     from sqlalchemy import inspect, text
     inspector = inspect(engine)
 
@@ -116,6 +139,8 @@ def run_migrations():
                 conn.commit()
     except Exception:
         pass
+
+    ensure_indexes()
 
     # إضافة generator لجدولي guides و lessons (مصدر التوليد: gemini / builtin)
     for table in ("guides", "lessons"):

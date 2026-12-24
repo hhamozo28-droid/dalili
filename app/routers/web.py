@@ -1,7 +1,7 @@
 """صفحات الويب الأساسية: الرئيسية، لوحة الأساتذة، العرض، التعديل، الحذف"""
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from ..core.config import templates
 from ..core.security import is_logged_in, login_required_redirect
@@ -24,8 +24,11 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
     """لوحة الأساتذة — الرئيسية"""
     if not is_logged_in(request):
         return login_required_redirect()
-    guides = db.query(Guide).order_by(Guide.order.desc(), Guide.created_at.desc()).all()
-    lessons = db.query(Lesson).order_by(Lesson.order.desc(), Lesson.created_at.desc()).all()
+    # joinedload: تحميل المادة والتخصص مع الدليل/الدرس في استعلام واحد (بدل N+1)
+    guide_opts = joinedload(Guide.subject).joinedload(Subject.specialization)
+    lesson_opts = joinedload(Lesson.subject).joinedload(Subject.specialization)
+    guides = db.query(Guide).options(guide_opts).order_by(Guide.order.desc(), Guide.created_at.desc()).all()
+    lessons = db.query(Lesson).options(lesson_opts).order_by(Lesson.order.desc(), Lesson.created_at.desc()).all()
     specs = db.query(Specialization).order_by(Specialization.name).all()
     subjects = db.query(Subject).order_by(Subject.name).all()
     return templates.TemplateResponse(request, "dashboard.html", {
@@ -40,7 +43,9 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
 def view_guide(request: Request, id: int, db: Session = Depends(get_db)):
     if not is_logged_in(request):
         return login_required_redirect()
-    guide = db.query(Guide).filter(Guide.id == id).first()
+    guide = (db.query(Guide)
+             .options(joinedload(Guide.subject).joinedload(Subject.specialization))
+             .filter(Guide.id == id).first())
     if not guide:
         return templates.TemplateResponse(request, "error.html", {"message": "الدليل غير موجود"}, status_code=404)
     return templates.TemplateResponse(request, "view_guide.html", {
@@ -53,7 +58,9 @@ def view_guide(request: Request, id: int, db: Session = Depends(get_db)):
 def view_lesson(request: Request, id: int, db: Session = Depends(get_db)):
     if not is_logged_in(request):
         return login_required_redirect()
-    lesson = db.query(Lesson).filter(Lesson.id == id).first()
+    lesson = (db.query(Lesson)
+              .options(joinedload(Lesson.subject).joinedload(Subject.specialization))
+              .filter(Lesson.id == id).first())
     if not lesson:
         return templates.TemplateResponse(request, "error.html", {"message": "الدرس غير موجود"}, status_code=404)
     return templates.TemplateResponse(request, "view_lesson.html", {

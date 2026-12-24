@@ -19,9 +19,10 @@ load_dotenv()
 import os  # noqa: E402
 
 from fastapi import FastAPI, Request  # noqa: E402
+from fastapi.middleware.gzip import GZipMiddleware  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
-from .core.config import APP_TITLE, STATIC_DIR, master_codes  # noqa: E402,F401 (master_codes يُعاد تصديره)
+from .core.config import APP_TITLE, STATIC_DIR, master_codes, secret_key  # noqa: E402,F401 (master_codes يُعاد تصديره)
 from .database import SessionLocal, run_migrations  # noqa: E402
 from .models import Passcode, init_db  # noqa: E402
 from .routers import api as api_router  # noqa: E402
@@ -46,10 +47,10 @@ def create_app() -> FastAPI:
     application = FastAPI(title=APP_TITLE, lifespan=lifespan)
 
     # كوكي الجلسة يتكيّف تلقائياً: SameSite=None+Secure على HTTPS (Vercel / معاينة e2b داخل iframe)
-    application.add_middleware(
-        AdaptiveSessionMiddleware,
-        secret_key=os.environ.get("SECRET_KEY", "dalili-default-secret"),
-    )
+    application.add_middleware(AdaptiveSessionMiddleware, secret_key=secret_key())
+
+    # ضغط الردود (gzip) — يقلّل حجم HTML/JSON بنسبة كبيرة ويسرّع الواجهة على الهاتف
+    application.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=6)
     application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     application.include_router(auth_router.router)
@@ -58,10 +59,16 @@ def create_app() -> FastAPI:
     application.include_router(pwa_router.router)
     application.include_router(api_router.router)
 
+    STATIC_CACHE = os.environ.get("STATIC_CACHE_CONTROL", "public, max-age=604800, immutable")
+
     @application.middleware("http")
-    async def _ensure_db_middleware(request: Request, call_next):
+    async def _prepare_request(request: Request, call_next):
+        """تهيئة قاعدة البيانات عند أول طلب + ترويسات تخزين مؤقّت للأصول الثابتة"""
         _ensure_db_ready()
-        return await call_next(request)
+        response = await call_next(request)
+        if request.url.path.startswith("/static/"):
+            response.headers.setdefault("Cache-Control", STATIC_CACHE)
+        return response
 
     return application
 
@@ -97,11 +104,13 @@ def _seed_passcodes():
                 row.used_at = None
                 db.commit()
         # رموز أولية للأساتذة (مرة واحدة) — فقط إذا لا يوجد أي رمز عادي
+        # تُطبع مرّة واحدة في السجلّ حتى يتمكّن المشرف من الدخول عند أول تشغيل
         if db.query(Passcode).filter(Passcode.is_master == False).count() == 0:  # noqa: E712
-            for _ in range(3):
-                db.add(Passcode(code=secrets.token_urlsafe(6)))
+            codes = [secrets.token_urlsafe(6) for _ in range(3)]
+            for code in codes:
+                db.add(Passcode(code=code))
             db.commit()
-            print("🔑 رموز دخول أولية تم إنشاؤها")
+            print("🔑 رموز دخول أولية (مرة واحدة): " + " | ".join(codes))
     finally:
         db.close()
 

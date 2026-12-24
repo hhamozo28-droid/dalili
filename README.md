@@ -21,7 +21,7 @@
 ### 🔐 نظام الدخول الآمن
 - التطبيق **للأساتذة فقط** (لا حسابات للطلاب)
 - **رمز دخول مرة واحدة** — كل رمز يُستخدم مرة واحدة فقط
-- صاحب الرمز الرئيسي `hamozo28` فقط يمكنه إنشاء رموز جديدة للأساتذة الآخرين
+- صاحب الرمز الرئيسي (المضبوط في `MASTER_PASSCODE`) وحده يمكنه إنشاء رموز جديدة للأساتذة الآخرين
 
 ### 📁 مجلدات المحتوى
 - **مجلد الدليل** — جميع أدلة المتربص المُولَّدة (كل دليل يخص مادة في تخصص)
@@ -86,7 +86,7 @@
 
 - Vercel يدعم FastAPI أصلياً: نقطة الدخول `app/main.py` (`app = create_app()`)، و`vercel.json` يضمّن `app/**` ويحدّد `maxDuration: 60`؛ لا حاجة إلى `rewrites`.
 - من لوحة Vercel: **Add New → Project → استورد مستودع GitHub** ثم أضف متغيرات البيئة:
-  `GEMINI_API_KEY`، `DATABASE_URL`، `SECRET_KEY` (قيمة عشوائية طويلة)، و(اختياري) `MASTER_PASSCODE`.
+  `GEMINI_API_KEY`، `DATABASE_URL`، `SECRET_KEY` (قيمة عشوائية طويلة)، و**`MASTER_PASSCODE` (إلزامي للدخول كمالك)**.
 - المدة القصوى للدالة 60 ثانية (`maxDuration`)، وهي كافية لتوليد المحتوى.
 
 ### سلسلة الذكاء الاصطناعي وحارس الجودة
@@ -109,7 +109,7 @@ python scripts/check_live.py https://<project>.vercel.app   # فحص رابط م
 
 ### 🔑 الرمز الرئيسي الدائم
 
-الرمز **`hamozo28`** مضمّن في الكود ويعمل دائماً ولا يُستهلك. يمكن إضافة رموز رئيسية أخرى عبر `MASTER_PASSCODE` (مفصولة بفاصلة).
+**لا يوجد أي رمز مضمّن في الكود.** الرموز الرئيسية تُقرأ من متغيّرات البيئة `MASTER_PASSCODE` (مفصولة بفاصلة) و`INITIAL_PASSCODE`. اضبطها محلياً في `.env` وعلى Vercel في Environment Variables. ومن يستطيع إنشاء رموز جديدة يُحدَّد بـ `OWNER_PASSCODE` (افتراضياً: كل الرموز الرئيسية).
 
 ---
 
@@ -182,7 +182,9 @@ dalili/
 ├── tests/               # اختبارات pytest
 ├── docs/
 │   ├── ARCHITECTURE.md  # تنظيم المستودع والطبقات وقرارات التقنية
+│   ├── PACKAGING.md     # تغليف الحاسوب والهاتف + تحسينات الأداء
 │   └── ROADMAP.md       # خارطة الطريق والمهام
+├── mobile/              # تغليف الهاتف (Capacitor 7) — يغلّف PWA المنشور
 ├── .github/workflows/   # ci.yml (فحص + اختبارات) + build-desktop.yml (Windows/Linux/macOS)
 ├── data/dalili.db       # (محلي) — في نسخة الحاسوب: مجلد بيانات المستخدم
 ├── requirements.txt / requirements-desktop.txt / requirements-dev.txt
@@ -194,6 +196,14 @@ dalili/
 
 > 🏗️ **تنظيم المستودع وقرارات المعمارية**: انظر [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 > و[خارطة الطريق](docs/ROADMAP.md). أوامر مختصرة: `make run` · `make test` · `make lint` · `make build-desktop`.
+
+## 🔐 الأمان والأداء
+
+- **لا أسرار في الكود**: `MASTER_PASSCODE` و`OWNER_PASSCODE` و`SECRET_KEY` تُقرأ من متغيّرات البيئة فقط
+  (اختبار `tests/test_security_config.py` يمنع إعادة أي رمز/مفتاح إلى الكود).
+- **الأداء**: ضغط gzip، تخزين مؤقّت للأصول (7 أيام)، فهارس قاعدة البيانات، `joinedload/selectinload`،
+  وتخزين مؤقّت قصير لقائمة التخصصات (`API_CACHE_TTL`).
+- تفاصيل التغليف والأداء: [docs/PACKAGING.md](docs/PACKAGING.md)
 
 ## 🛠 التقنيات
 

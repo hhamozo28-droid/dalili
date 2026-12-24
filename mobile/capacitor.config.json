@@ -1,0 +1,22 @@
+{
+  "appId": "dz.dalili.app",
+  "appName": "dalili",
+  "webDir": "www",
+  "server": {
+    "url": "https://dalili-hamozo28.vercel.app",
+    "cleartext": false,
+    "androidScheme": "https",
+    "iosScheme": "https",
+    "allowNavigation": ["dalili-hamozo28.vercel.app", "*.vercel.app"]
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 600,
+      "backgroundColor": "#1e40af",
+      "showSpinner": false
+    }
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}

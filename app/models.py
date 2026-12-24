@@ -30,7 +30,7 @@ class Subject(Base):
     __tablename__ = "subjects"
 
     id = Column(Integer, primary_key=True, index=True)
-    specialization_id = Column(Integer, ForeignKey("specializations.id"), nullable=False)
+    specialization_id = Column(Integer, ForeignKey("specializations.id"), nullable=False, index=True)
     name = Column(String(100), nullable=False)
     slug = Column(String(120), unique=True, nullable=False)
     description = Column(Text, default="")
@@ -47,12 +47,12 @@ class Guide(Base):
     __tablename__ = "guides"
 
     id = Column(Integer, primary_key=True, index=True)
-    subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False)
+    subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False, index=True)
     title = Column(String(200), nullable=False)
     content = Column(Text, default="")
     generator = Column(String(20), default="")   # gemini | builtin
     order = Column(Integer, default=0)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
 
     subject = relationship("Subject", back_populates="guides")
 
@@ -62,12 +62,12 @@ class Lesson(Base):
     __tablename__ = "lessons"
 
     id = Column(Integer, primary_key=True, index=True)
-    subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False)
+    subject_id = Column(Integer, ForeignKey("subjects.id"), nullable=False, index=True)
     title = Column(String(200), nullable=False)
     content = Column(Text, default="")
     generator = Column(String(20), default="")   # gemini | builtin
     order = Column(Integer, default=0)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
 
     subject = relationship("Subject", back_populates="lessons")
 
