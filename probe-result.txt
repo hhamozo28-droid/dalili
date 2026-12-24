@@ -1,0 +1,10 @@
+=== GET /__debug ===
+{"detail":"Not Found"}
+=== GET /api/index/__debug ===
+{"detail":"Not Found"}
+=== GET /login (first 200) ===
+{"detail":"Not Found"}
+=== GET /api/status ===
+{"detail":"Not Found"}
+=== GET /manifest.webmanifest (first 150) ===
+{"detail":"Not Found"}
