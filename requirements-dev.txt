@@ -1,4 +1,5 @@
 # متطلبات الاختبار والتطوير
 pytest>=8.0.0
-httpx>=0.27.0        # مطلوب من FastAPI TestClient
+httpx>=0.27.0        # مطلوب من TestClient (Starlette القديمة)
+httpx2>=0.1.0        # مطلوب من TestClient في Starlette 1.x الحديثة
 ruff>=0.6.0          # فحص وتنسيق الكود
