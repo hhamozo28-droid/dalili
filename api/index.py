@@ -30,6 +30,19 @@ class VercelRewriteAdapter:
     async def __call__(self, scope, receive, send):
         if scope.get("type") == "http":
             path = scope.get("path", "") or ""
+            # تشخيص مؤقت: /__debug يعرض ما يستلمه التطبيق من Vercel
+            if path.rstrip("/").endswith("__debug"):
+                import json as _json
+                body = _json.dumps({
+                    "path": path,
+                    "raw_path": str(scope.get("raw_path")),
+                    "root_path": scope.get("root_path"),
+                    "headers": {k.decode(): v.decode() for k, v in scope.get("headers", [])},
+                }).encode()
+                await send({"type": "http.response.start", "status": 200,
+                            "headers": [(b"content-type", b"application/json")]})
+                await send({"type": "http.response.body", "body": body})
+                return
             if path == _REWRITE_PREFIX or path.startswith(_REWRITE_PREFIX + "/"):
                 new_path = path[len(_REWRITE_PREFIX):] or "/"
                 scope = dict(scope)
