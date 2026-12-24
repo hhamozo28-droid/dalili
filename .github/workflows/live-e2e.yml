@@ -1,0 +1,42 @@
+name: live-e2e
+
+# اختبار سيناريو الأستاذ كاملاً على الرابط المنشور (تشغيل يدوي):
+#   Actions → live-e2e → Run workflow
+# يتحقّق من: للأساتذة فقط، الرمز الدائم، التوليد اللحظي بالذكاء الاصطناعي،
+# التخزين في مجلدَي الدليل والدروس داخل Neon، ورموز المالك لمرّة واحدة.
+on:
+  workflow_dispatch:
+    inputs:
+      keep:
+        description: "إبقاء المحتوى المُولَّد في قاعدة البيانات (بدلاً من حذفه بعد الاختبار)"
+        type: boolean
+        default: false
+      base_url:
+        description: "رابط التطبيق المنشور"
+        default: "https://dalili-hamozo28.vercel.app"
+
+concurrency:
+  group: live-e2e
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install requests
+        run: python -m pip install --quiet requests
+
+      - name: Run live E2E (teacher scenario)
+        env:
+          MASTER_CODE: ${{ secrets.MASTER_PASSCODE_E2E }}
+        run: |
+          KEEP=""
+          if [ "${{ inputs.keep }}" = "true" ]; then KEEP="--keep"; fi
+          python scripts/e2e_live.py "${{ inputs.base_url }}" --code "${MASTER_CODE:-hamozo28}" $KEEP

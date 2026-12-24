@@ -18,6 +18,15 @@ GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/compl
 # آخر خطأ حدث في الاتصال بـ Gemini — يُعرض في /api/status للتشخيص
 _last_error = None
 
+# المزوّد الذي أنتج آخر محتوى فعلياً (gemini | free) — قد يختلف عن أول السلسلة
+# عند فشل Gemini (مفتاح غير صالح مثلاً) والانتقال إلى المزوّد المجاني
+_last_provider_used = ""
+
+
+def last_provider() -> str:
+    """المزوّد الذي أنتج آخر ردّ فعلياً (وليس أول السلسلة)"""
+    return _last_provider_used
+
 
 def api_key() -> str:
     """مفتاح Gemini (يُقرأ من متغيرات البيئة عند الطلب)"""
@@ -122,9 +131,12 @@ def _call_gemini(prompt: str, temperature: float = 0.7, max_tokens: int = 8000) 
             result = response.json()
             if isinstance(result, list):
                 raise Exception(f"Gemini API returned list: {result[:200]}")
+            global _last_provider_used
             if "choices" in result:
+                _last_provider_used = "gemini"
                 return result["choices"][0]["message"]["content"].strip()
             elif "candidates" in result:
+                _last_provider_used = "gemini"
                 parts = result["candidates"][0].get("content", {}).get("parts", [])
                 return parts[0].get("text", "").strip() if parts else ""
             raise Exception(f"Gemini API unexpected response: {str(result)[:200]}")
@@ -161,7 +173,10 @@ def _call_llm(prompt: str, temperature: float = 0.7, max_tokens: int = 8000) -> 
 
     if pref in ("auto", "free", "gemini") and ai_free.enabled():
         try:
-            return ai_free.call(prompt, temperature, max_tokens)
+            content = ai_free.call(prompt, temperature, max_tokens)
+            global _last_provider_used
+            _last_provider_used = "free"
+            return content
         except Exception as e:
             _last_error = f"free: {str(e)[:200]}"
             raise

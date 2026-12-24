@@ -100,7 +100,9 @@ def _try_ai(spec: str, subject: str, kind: str):
                     title, content = generate_lesson_simple(spec, subject)
                 if title and content and looks_complete(kind, content):
                     _last_ai_skip = ""
-                    return title, content, provider
+                    from .ai_api import last_provider
+                    actual = last_provider() or provider  # المزوّد الذي أنتج المحتوى فعلاً
+                    return title, content, actual
                 if content:
                     _last_ai_skip = (
                         f"محتوى {provider} ناقص/مقطوع ({len(content)} حرفاً) — "
