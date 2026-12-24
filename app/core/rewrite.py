@@ -20,6 +20,20 @@ class RewritePrefixMiddleware:
         self.prefix = prefix.rstrip("/")
 
     async def __call__(self, scope, receive, send):
+        if scope.get("type") == "http" and scope.get("path") == "/api/index":
+            import json as _json
+            body = _json.dumps({
+                "path": scope.get("path"),
+                "raw_path": str(scope.get("raw_path")),
+                "query": str(scope.get("query_string")),
+                "root_path": scope.get("root_path"),
+                "host": [v.decode() for k, v in scope.get("headers", []) if k == b"host"],
+                "headers": {k.decode(): v.decode()[:120] for k, v in scope.get("headers", [])},
+            }).encode()
+            await send({"type": "http.response.start", "status": 200,
+                        "headers": [(b"content-type", b"application/json")]})
+            await send({"type": "http.response.body", "body": body})
+            return
         if scope.get("type") in ("http", "websocket"):
             path = scope.get("path", "") or ""
             if path == self.prefix or path.startswith(self.prefix + "/"):
